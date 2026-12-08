@@ -1,0 +1,411 @@
+"""藏畫猜謎：本地生圖橋接器
+
+把組員的原型（Google Drive 上的 prototype 資料夾：app.py、hider_diffusion.py、hider_lite.py …）
+接到 game/index.html 這個網頁遊戲。網頁畫好圖後，會把筆畫送到這裡，由本機的
+Stable Diffusion 1.5 + QR Code Monster ControlNet（有 NVIDIA 顯示卡時）或筆觸拼貼（CPU）
+一次生成「容易／普通／困難」三張藏畫，再回傳圖片與答案位置。
+
+用法（Windows）：
+  1. 把這個檔案和 index.html 複製到 prototype 資料夾（和 app.py 放在一起），
+     index.html 放在 prototype\\game\\index.html
+  2. .venv\\Scripts\\python.exe local_bridge.py
+  3. 打開 http://127.0.0.1:5000/game
+
+兩台裝置同時對戰（AB 一起出題、一起猜）：
+  .venv\\Scripts\\python.exe local_bridge.py --lan
+  兩台裝置（手機、平板、電腦）連同一個 Wi-Fi，打開畫面上印出的 http://<這台電腦的 IP>:5000/game，
+  一台按「建立房間」，另一台輸入房號加入。
+
+原型原本的網頁 http://127.0.0.1:5000/ 照常可以用；這個檔案只加了新的 API，沒有改原型的程式。
+
+環境變數（可不設）：
+  HIDER=lite|diffusion|auto   和原型相同，預設 auto（有 CUDA 就用擴散模型）
+  ANTHROPIC_API_KEY           有設時，原型會用 Claude 辨識、規劃與自我檢查
+  PORT                        預設 5000
+  GAME_DIR                    index.html 所在資料夾，預設 ./game
+"""
+import argparse
+import base64
+import io
+import json
+import os
+import random
+import secrets
+import socket
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import app as proto  # noqa: E402  原型的 Flask 伺服器（會設定 HF_HOME、載入各模組）
+import ai  # noqa: E402
+import calibrate  # noqa: E402
+import doodle  # noqa: E402
+import hider_diffusion  # noqa: E402
+from flask import abort, jsonify, request, send_from_directory  # noqa: E402
+
+GAME_DIR = os.environ.get("GAME_DIR", os.path.join(HERE, "game"))
+app = proto.app
+gpu_lock = proto.threading.Lock()  # 一次只跑一個擴散模型工作，避免顯示記憶體不夠
+
+
+@app.after_request
+def allow_browser(resp):
+    """讓不同來源開啟的網頁（例如直接雙擊 index.html）也能呼叫這個 API。"""
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Access-Control-Allow-Private-Network"] = "true"
+    return resp
+
+
+@app.get("/game")
+@app.get("/game/")
+def game():
+    if not os.path.exists(os.path.join(GAME_DIR, "index.html")):
+        abort(404, f"找不到 {GAME_DIR}\\index.html，請把遊戲的 index.html 放進去")
+    return send_from_directory(GAME_DIR, "index.html")
+
+
+@app.get("/api/bridge")
+def bridge_status():
+    eng = proto.engine().__name__.replace("hider_", "")
+    return jsonify(ok=True, engine=eng, diffusion=hider_diffusion.available(), ai=ai.enabled(), version=1)
+
+
+def png_data_url(img):
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def clean_strokes(raw):
+    """網頁送來的筆畫：{"points": [[x, y], ...], "width": 寬, "color": "#rrggbb"}，座標在 512×512 畫布上。"""
+    out = []
+    for s in (raw or [])[:400]:
+        if not isinstance(s, dict):
+            continue
+        pts = [[float(p[0]), float(p[1])] for p in (s.get("points") or [])[:2000]]
+        if len(pts) < 2:
+            continue
+        color = str(s.get("color") or "#1d1f24")
+        if not (len(color) == 7 and color.startswith("#")):
+            color = "#1d1f24"
+        out.append({"points": pts, "width": max(1.0, min(40.0, float(s.get("width") or 4))), "color": color})
+    if not out:
+        abort(400, "畫布是空的")
+    return out
+
+
+@app.post("/api/hide")
+def hide():
+    """一次生成三種難度。回傳圖片（data URL）、答案框與 A 的畫被放到哪裡（用來判斷 B 有沒有圈對）。"""
+    t0 = time.time()
+    body = request.get_json(force=True, silent=True) or {}
+    strokes = clean_strokes(body.get("strokes"))
+    doodle_png = calibrate.png_bytes(doodle.render_plain(strokes))
+    label = (body.get("label") or "").strip()[:30]
+    if not label and ai.enabled():
+        label = ((ai.recognize(doodle_png) or {}).get("label") or "").strip()
+    label = label or "塗鴉"
+    shape = (body.get("shape") or "").strip()[:100]
+    requested = body.get("engine") if body.get("engine") in ("lite", "diffusion") else None
+    hider = proto.engine(requested)
+    seed = random.randrange(1 << 30)
+
+    if hider is hider_diffusion:
+        with gpu_lock:
+            scene = ai.suggest_scene(label, shape, doodle_png)
+            results, spare = hider.generate_all(strokes, seed, scene)
+            proto.calibrate_pool(results, spare, label)
+    else:
+        with ThreadPoolExecutor(3) as ex:
+            futures = {d: ex.submit(proto.hide_lite, strokes, d, seed + i, [], label, shape, doodle_png)
+                       for i, d in enumerate(doodle.DIFFICULTIES)}
+            results = {d: f.result() for d, f in futures.items()}
+
+    cards = []
+    for d in doodle.DIFFICULTIES:
+        img, box, meta = results[d]
+        check = meta.get("check") or {"verdict": "unchecked"}
+        cards.append({
+            "difficulty": d,
+            "image": png_data_url(img),
+            "size": img.size[0],
+            "box": [int(v) for v in box],
+            "placed": [{"points": [[round(p[0], 1), round(p[1], 1)] for p in s["points"]],
+                        "width": round(float(s.get("width", 4)), 2)} for s in meta.get("placed", [])],
+            "weak": bool(meta.get("weak", False)),
+            "verdict": check.get("verdict", "unchecked"),
+            "scene_zh": meta.get("scene_zh", ""),
+        })
+    return jsonify(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(),
+                   seconds=round(time.time() - t0, 1), candidates=cards)
+
+
+# ---------------------------------------------------------------- 共用排行榜
+BOARD_FILE = os.path.join(proto.DATA, "leaderboard.json")
+board_lock = threading.Lock()
+MULT = {"easy": 1, "medium": 1.5, "hard": 2}
+
+
+def load_board():
+    try:
+        with open(BOARD_FILE, encoding="utf-8") as f:
+            b = json.load(f)
+        if isinstance(b, dict) and isinstance(b.get("players"), dict):
+            return b
+    except (OSError, ValueError):
+        pass
+    return {"players": {}, "games": []}
+
+
+board = load_board()
+
+
+def save_board():
+    with open(BOARD_FILE, "w", encoding="utf-8") as f:
+        json.dump(board, f, ensure_ascii=False, indent=1)
+
+
+def score_round(level, win, used, wrong):
+    """和網頁同一套：找畫的人越少次找到越高分；出題的人對方越難找越高分。"""
+    m = MULT.get(level, 1)
+    guesser = max(100, round(m * (1000 - used * 100 - wrong * 200))) if win else 0
+    effort = used + wrong * 2 + (0 if win else 3)
+    return guesser, round(m * 80 * effort)
+
+
+def clean_round(r):
+    r = r if isinstance(r, dict) else {}
+    level = r.get("level") if r.get("level") in MULT else "easy"
+    win = bool(r.get("win"))
+    used = max(0, min(5, int(r.get("used") or 0)))
+    wrong = max(0, min(3, int(r.get("wrong") or 0)))
+    g, s = score_round(level, win, used, wrong)
+    return {"setter": str(r.get("setter") or "玩家")[:12], "guesser": str(r.get("guesser") or "玩家")[:12],
+            "level": level, "win": win, "used": used, "wrong": wrong, "setterScore": s, "guesserScore": g,
+            "setterIdx": 1 if r.get("setterIdx") == 1 else 0, "guesserIdx": 1 if r.get("guesserIdx") == 1 else 0,
+            "t": int(time.time() * 1000)}
+
+
+def record(r):
+    with board_lock:
+        for name, key, extra in ((r["setter"], "set", "made"), (r["guesser"], "guess", "played")):
+            p = board["players"].setdefault(name, {"set": 0, "guess": 0, "made": 0, "played": 0, "found": 0})
+            p[key] += r["setterScore"] if key == "set" else r["guesserScore"]
+            p[extra] += 1
+        if r["win"]:
+            board["players"][r["guesser"]]["found"] += 1
+        board["games"] = ([r] + board["games"])[:30]
+        save_board()
+
+
+@app.get("/api/board")
+def board_get():
+    with board_lock:
+        return jsonify(board)
+
+
+@app.post("/api/board/record")
+def board_record():
+    r = clean_round(request.get_json(force=True, silent=True))
+    record(r)
+    return jsonify(ok=True, round=r)
+
+
+@app.post("/api/board/clear")
+def board_clear():
+    global board
+    with board_lock:
+        board = {"players": {}, "games": []}
+        save_board()
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- 兩台裝置的對戰房間
+rooms = {}
+rooms_lock = threading.Lock()
+LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
+
+
+def new_ttt(first="O", tally=None):
+    return {"b": [""] * 9, "turn": first, "first": first, "over": False, "win": None,
+            "tally": tally or {"O": 0, "X": 0, "D": 0}}
+
+
+def ttt_winner(b):
+    for line in LINES:
+        if b[line[0]] and b[line[0]] == b[line[1]] == b[line[2]]:
+            return {"who": b[line[0]], "line": list(line)}
+    return {"who": "D", "line": []} if all(b) else None
+
+
+def get_room(code, pid=None):
+    room = rooms.get(str(code))
+    if not room:
+        abort(404, "找不到這個房間")
+    if pid is not None:
+        me = next((p for p in room["players"] if p["pid"] == pid), None)
+        if not me:
+            abort(404, "你不在這個房間")
+        me["seen"] = time.time()
+        return room, me
+    return room, None
+
+
+def room_view(room):
+    now = time.time()
+    return {"code": room["code"], "round": room["round"],
+            "players": [{"slot": p["slot"], "name": p["name"], "status": p["status"],
+                         "online": now - p["seen"] < 6} for p in room["players"]],
+            "ready": {str(s): s in room["puzzles"] for s in (0, 1)},
+            "results": {str(s): room["results"].get(s) for s in (0, 1)},
+            "ttt": room["ttt"]}
+
+
+def body():
+    return request.get_json(force=True, silent=True) or {}
+
+
+@app.post("/api/room/create")
+def room_create():
+    name = (body().get("name") or "").strip()[:12] or "玩家 A"
+    with rooms_lock:
+        for code in list(rooms):  # 清掉半天沒人用的房間
+            if time.time() - rooms[code]["touched"] > 12 * 3600:
+                del rooms[code]
+        code = next(c for c in (str(random.randint(1000, 9999)) for _ in range(200)) if c not in rooms)
+        pid = secrets.token_hex(8)
+        rooms[code] = {"code": code, "round": 1, "touched": time.time(), "puzzles": {}, "results": {},
+                       "ttt": new_ttt(), "players": [{"pid": pid, "name": name, "slot": 0, "status": "等對手加入", "seen": time.time()}]}
+        return jsonify(code=code, pid=pid, slot=0, state=room_view(rooms[code]))
+
+
+@app.post("/api/room/join")
+def room_join():
+    b = body()
+    name = (b.get("name") or "").strip()[:12] or "玩家 B"
+    with rooms_lock:
+        room, _ = get_room(str(b.get("code") or "").strip())
+        if len(room["players"]) >= 2:
+            abort(409, "這個房間已經有兩個人了")
+        pid = secrets.token_hex(8)
+        room["players"].append({"pid": pid, "name": name, "slot": 1, "status": "作畫中", "seen": time.time()})
+        room["touched"] = time.time()
+        return jsonify(code=room["code"], pid=pid, slot=1, state=room_view(room))
+
+
+@app.post("/api/room/<code>/sync")
+def room_sync(code):
+    b = body()
+    with rooms_lock:
+        room, me = get_room(code, b.get("pid"))
+        me["status"] = str(b.get("status") or "")[:20]
+        room["touched"] = time.time()
+        return jsonify(room_view(room))
+
+
+@app.post("/api/room/<code>/puzzle")
+def room_puzzle_put(code):
+    b = body()
+    puzzle = b.get("puzzle")
+    if not isinstance(puzzle, dict) or not str(puzzle.get("image", "")).startswith("data:image/"):
+        abort(400, "題目格式不對")
+    with rooms_lock:
+        room, me = get_room(code, b.get("pid"))
+        room["puzzles"][me["slot"]] = puzzle
+        return jsonify(room_view(room))
+
+
+@app.get("/api/room/<code>/puzzle/<int:slot>")
+def room_puzzle_get(code, slot):
+    with rooms_lock:
+        room, _ = get_room(code, request.args.get("pid"))
+        if slot not in room["puzzles"]:
+            abort(404, "對手還沒出題")
+        return jsonify(room["puzzles"][slot])
+
+
+@app.post("/api/room/<code>/result")
+def room_result(code):
+    b = body()
+    with rooms_lock:
+        room, me = get_room(code, b.get("pid"))
+        if me["slot"] in room["results"]:
+            return jsonify(room_view(room))
+        r = clean_round(b.get("result"))
+        r["guesserIdx"], r["setterIdx"] = me["slot"], 1 - me["slot"]
+        room["results"][me["slot"]] = r
+    record(r)
+    with rooms_lock:
+        return jsonify(room_view(room))
+
+
+@app.post("/api/room/<code>/ttt")
+def room_ttt(code):
+    b = body()
+    with rooms_lock:
+        room, me = get_room(code, b.get("pid"))
+        t = room["ttt"]
+        if b.get("reset"):
+            first = "X" if t["first"] == "O" else "O"
+            room["ttt"] = new_ttt(first, t["tally"])
+        else:
+            cell = b.get("cell")
+            mine = "O" if me["slot"] == 0 else "X"
+            if isinstance(cell, int) and 0 <= cell < 9 and not t["over"] and t["turn"] == mine and not t["b"][cell]:
+                t["b"][cell] = mine
+                w = ttt_winner(t["b"])
+                if w:
+                    t["over"], t["win"] = True, w
+                    t["tally"][w["who"]] += 1
+                else:
+                    t["turn"] = "X" if mine == "O" else "O"
+        return jsonify(room_view(room))
+
+
+@app.post("/api/room/<code>/rematch")
+def room_rematch(code):
+    b = body()
+    with rooms_lock:
+        room, _ = get_room(code, b.get("pid"))
+        if int(b.get("round") or 0) == room["round"]:  # 兩邊同時按也只開一局
+            room["round"] += 1
+            room["puzzles"], room["results"] = {}, {}
+        return jsonify(room_view(room))
+
+
+def lan_addresses():
+    ips = set()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ips.add(s.getsockname()[0])
+        s.close()
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    return sorted(ip for ip in ips if not ip.startswith("127."))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="藏畫猜謎本地伺服器")
+    ap.add_argument("--lan", action="store_true", help="讓同一個 Wi-Fi 的其他裝置也能連進來（兩台裝置對戰用）")
+    ap.add_argument("--port", type=int, default=int(os.environ.get("PORT", 5000)))
+    args = ap.parse_args()
+    host = "0.0.0.0" if args.lan else "127.0.0.1"
+    print(f"AI: {'on' if ai.enabled() else 'off'} | hider: {proto.engine().__name__}")
+    print(f"這台電腦：http://127.0.0.1:{args.port}/game")
+    if args.lan:
+        for ip in lan_addresses():
+            print(f"其他裝置（同一個 Wi-Fi）：http://{ip}:{args.port}/game")
+        print("Windows 第一次會跳出防火牆詢問，請按「允許」。")
+    app.run(host=host, port=args.port, debug=False, threaded=True)

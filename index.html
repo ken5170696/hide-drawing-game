@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>畫中藏畫</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@500;700&family=Fredoka:wght@500;700&display=swap">
+<style>
+/* VOICE: a playful painting game, warm and hand-made.
+   IDEA: a sketchbook on an art table: paper sheets, watercolour washes, ink lines that wobble, a red name seal.
+   PICTURE: the canvas and the painted scenes; icons are hand-inked with offset watercolour fills.
+   COLOUR and TYPE: paper cream, indigo ink, ultramarine / vermilion / ochre / sage washes; LXGW WenKai brush type.
+   LAYOUT: lobby card in the middle; in play, big canvas left, notes right; stacks on phones. */
+:root{
+  --paper:#F1E8D8; --sheet:#FBF6EC; --ink:#2B2A4C; --muted:#6E6680; --line:#2B2A4C; --soft:#EFE4CF;
+  --blue:#7FA3DB; --blue-d:#3F63A8; --rose:#E8806C; --rose-d:#B9473A; --ochre:#F0C060; --ochre-d:#C48A1E; --sage:#9CC49A; --sage-d:#4F8450; --violet:#B79AD9;
+  --accent:#3F63A8; --accent-soft:#DCE5F5; --accent-ink:#fff;
+  --marker:#F0C060; --marker-ink:#2E2400;
+  --good:#3E7A44; --bad:#B9473A; --canvas:#FFFFFF; --answer:#D63A2C; --lasso:#22252C;
+  --f-display:"LXGW WenKai TC","Kaiti TC","BiauKai","KaiTi",serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-num:"Fredoka","Noto Sans TC",system-ui,sans-serif;
+  --r:16px; --lift:0 14px 26px -16px rgba(70,45,20,.45),0 2px 0 rgba(70,45,20,.08);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .24 0 0 0 0 .16 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;background:var(--grain),var(--paper)}
+/* watercolour washes bleeding in from the edges of the table */
+.bg-deco{position:fixed;inset:-10%;pointer-events:none;z-index:0;filter:blur(28px) url(#rough);opacity:.55;
+  background:radial-gradient(38% 30% at 8% 6%,#9DB8E6 0 55%,transparent 72%),radial-gradient(30% 26% at 96% 18%,#F2B3A3 0 50%,transparent 72%),
+  radial-gradient(34% 26% at 88% 96%,#F5D894 0 50%,transparent 72%),radial-gradient(26% 22% at 4% 88%,#BFDDB9 0 50%,transparent 72%)}
+.app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding-block:14px 48px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;margin:0;text-wrap:balance;line-height:1.2}
+p{margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px dashed var(--blue-d);outline-offset:3px}
+.ic{width:1.35em;height:1.35em;flex:none;vertical-align:-.3em;filter:url(#rough-s);overflow:visible}
+
+/* hand-inked outline: every paper piece gets a wobbly ink border drawn on a pseudo layer */
+.sheet,.btn,.card,.modes button,.icon-btn,.counter,.mission,.panel-card,.result,.toast,.netbar,.dlg,.split .box,.vs .side-score,.ttt-board button,.wbtn,.artpick button,.who,.lvl,.room-code,.av,.example-note,.howto-icons div,.steps li .ic-wrap,.board td,.names input,.netpanel input,.field input,#customStyle,.ask input,.keybox select,.keybox input,.seg{position:relative}
+.sheet::before,.btn::before,.card::before,.modes button::before,.icon-btn::before,.counter::before,.mission::before,.panel-card::before,.result::before,.toast::before,.split .box::before,.vs .side-score::before,.ttt-board button::before,.wbtn::before,.artpick button::before,.lvl::after,.netbar::before,.room-code::before,.howto-icons div::before{
+  content:"";position:absolute;inset:0;border:2.2px solid var(--line);border-radius:inherit;filter:url(#rough);pointer-events:none}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{all:unset;cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:28px;color:var(--ink);letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+.logo:focus-visible{outline:3px dashed var(--blue-d);outline-offset:4px;border-radius:8px}
+.seal{display:inline-grid;place-items:center;width:1.25em;height:1.25em;font-size:.62em;line-height:1;background:var(--answer);color:#FFF4EC;border-radius:5px;transform:rotate(-6deg);filter:url(#rough);box-shadow:inset 0 0 0 2px #FFF4EC88;font-weight:700}
+.hud-btns{display:flex;gap:10px}
+.icon-btn{width:48px;height:48px;border-radius:14px;border:0;background:var(--sheet);box-shadow:var(--lift);cursor:pointer;display:grid;place-items:center;padding:0;transition:transform .12s}
+.icon-btn .ic{width:30px;height:30px}
+.icon-btn:hover{transform:rotate(-4deg) translateY(-1px)}
+.icon-btn:active{transform:translateY(2px)}
+.steps{list-style:none;display:flex;align-items:center;margin:0;padding:6px 14px;border-radius:999px;background:#FBF6ECcc;box-shadow:var(--lift)}
+.steps li{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 4px;border-radius:999px;color:var(--muted);font-family:var(--f-display);font-weight:700;font-size:16px;position:relative}
+.steps li + li{margin-left:22px}
+.steps li + li::after{content:"";position:absolute;left:-19px;top:50%;width:16px;border-top:2.5px dotted #2B2A4C55}
+.steps li .ic{width:28px;height:28px;opacity:.45;filter:grayscale(1) url(#rough-s)}
+.steps li.on{color:var(--ink);background:radial-gradient(ellipse at 50% 45%,#F7D98A 0 55%,#EBBE55 100%)}
+.steps li.on .ic,.steps li.done .ic{opacity:1;filter:url(#rough-s)}
+.steps li.done{color:var(--ink)}
+.steps li.done + li::after{border-top-style:solid;border-color:var(--sage-d)}
+body[data-stage="home"] .steps,body[data-stage="board"] .steps{visibility:hidden}
+body[data-stage="home"] .logo{visibility:hidden}
+
+/* ---------- shared pieces ---------- */
+.sheet{background:var(--grain),var(--sheet);border-radius:var(--r);box-shadow:var(--lift);padding:20px}
+.stage-title{display:flex;flex-direction:column;gap:4px}
+.stage-title h2{font-size:36px}
+.stage-title p{color:var(--muted);font-weight:500}
+.row-between{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.who,.label{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;letter-spacing:.04em}
+.who{align-self:flex-start;font-family:var(--f-display);font-size:16px;color:var(--ink);padding:1px 14px 3px;background:radial-gradient(ellipse at 50% 50%,#F3A898 0 45%,#E8806C 100%);border-radius:40% 60% 55% 45%/60% 45% 55% 40%;transform:rotate(-2deg)}
+.label{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:8px 18px;border-radius:14px;border:0;cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:17px;text-align:center;
+  background:var(--grain),radial-gradient(ellipse at 50% 40%,#FFFDF8 0 60%,#EFE6D4 100%);box-shadow:0 6px 12px -8px rgba(70,45,20,.5);transition:transform .1s}
+.btn:hover{transform:translateY(-1px) rotate(-.6deg)}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:grayscale(.7)}
+.btn.primary{background:var(--grain),radial-gradient(ellipse at 50% 40%,#F9DE8F 0 50%,#EDBB4C 92%,#D99E2A 100%)}
+.btn.marker{background:var(--grain),radial-gradient(ellipse at 50% 40%,#F4AC9C 0 50%,#E37A64 92%,#C9563F 100%);color:#2B1712}
+.btn.small{min-height:38px;padding:4px 12px;font-size:15px;border-radius:12px}
+.btn.big{min-height:56px;font-size:20px;padding:10px 26px}
+.btn.huge{min-height:68px;font-size:27px;padding:10px 32px;border-radius:18px;letter-spacing:.08em;width:100%}
+.btn.huge .ic{width:30px;height:30px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--muted)}
+.tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);background:#fff}
+
+/* ---------- home ---------- */
+.home{display:flex;flex-direction:column;align-items:center;gap:24px;padding-top:6px}
+.hero{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:6px}
+.hero-logo{display:flex;align-items:center;justify-content:center;gap:10px;position:relative;padding:0 18px}
+.hero-logo::before{content:"";position:absolute;left:0;right:0;top:58%;height:38%;background:radial-gradient(ellipse at 50% 50%,#F5D58399 0 50%,#EDBB4C88 80%,transparent 100%);border-radius:40% 60% 50% 50%/60% 40% 60% 40%;filter:url(#rough);transform:rotate(-1.5deg);z-index:-1}
+.hero h1{font-size:clamp(56px,12vw,108px);letter-spacing:.08em;color:var(--ink);filter:url(#rough-s)}
+.hero .seal{font-size:clamp(28px,5.6vw,50px);width:1.3em;height:1.3em;animation:stamp 4s ease-in-out infinite}
+@keyframes stamp{0%,86%,100%{transform:rotate(-8deg) scale(1)}90%{transform:rotate(-8deg) scale(1.15)}94%{transform:rotate(-8deg) scale(.96)}}
+.tagline{font-family:var(--f-display);font-size:22px;font-weight:700;letter-spacing:.14em;color:var(--muted)}
+.tagline b{color:var(--ink)}
+.players{width:min(100%,640px);display:flex;flex-direction:column;gap:18px;align-items:stretch;transform:rotate(-.4deg)}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.modes button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px 12px;border-radius:16px;border:0;background:#FFFDF8;cursor:pointer;transition:transform .12s,background .2s}
+.modes button .ic{width:52px;height:52px;margin-bottom:2px}
+.modes button:hover{transform:translateY(-2px) rotate(-1deg)}
+.modes button[aria-checked="true"]{background:radial-gradient(ellipse at 50% 40%,#D3E0F6 0 50%,#A8C0EA 92%,#86A6DD 100%);transform:translateY(-3px) rotate(-1deg);box-shadow:0 10px 18px -10px rgba(40,60,120,.6)}
+.modes b{font-family:var(--f-display);font-size:19px}
+.modes small{font-size:12px;color:var(--muted)}
+.names{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.names label{display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0}
+.av{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:46% 54% 50% 50%/55% 45% 55% 45%;font-family:var(--f-display);font-weight:700;font-size:22px;color:var(--ink)}
+.av.a{background:radial-gradient(circle at 45% 40%,#F6B9AB 0 45%,#E8806C 100%)} .av.b{background:radial-gradient(circle at 45% 40%,#CDE6C9 0 45%,#8FBC8C 100%)}
+.names input,.netpanel input,.field input,#customStyle,.ask input{min-height:46px;width:100%;min-width:0;border-radius:12px;border:2px solid #2B2A4C55;background:#FFFDF8;padding:6px 12px;font-size:16px;font-weight:500}
+.names input:focus,.netpanel input:focus,.field input:focus,#customStyle:focus,.ask input:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 4px #7FA3DB55}
+.vs-badge{font-family:var(--f-display);font-weight:700;font-size:24px;color:var(--rose-d);transform:rotate(-8deg)}
+.modehint{text-align:center;color:var(--muted);font-weight:500}
+.howto-icons{display:flex;align-items:stretch;justify-content:center;gap:10px;flex-wrap:wrap;width:min(100%,720px)}
+.howto-icons div{flex:1 1 150px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px;border-radius:16px;background:#FBF6EC99;text-align:center}
+.howto-icons div::before{border-style:dashed;border-color:#2B2A4C66}
+.howto-icons .ic{width:44px;height:44px}
+.howto-icons b{font-family:var(--f-display);font-size:16px}
+.howto-icons i{align-self:center;color:var(--muted);font-style:normal;font-size:28px;font-family:var(--f-display)}
+.netpanel{display:flex;flex-direction:column;gap:10px}
+.netpanel .row{gap:8px}
+.netpanel #netCode{width:8em;font-family:var(--f-num);letter-spacing:.2em;text-align:center}
+.netpanel .netname{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+.room-code{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;border-radius:14px;background:radial-gradient(ellipse at 50% 50%,#DCE5F5 0 55%,#B6C8EC 100%)}
+.room-code b{font-size:42px;letter-spacing:.25em;color:var(--blue-d);font-family:var(--f-num)}
+.status-line{font-size:13px;font-weight:500}
+.status-line.ok{color:var(--good)} .status-line.bad{color:var(--bad)}
+.netbar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:8px 16px;border-radius:999px;background:var(--sheet);box-shadow:var(--lift);font-size:14px;font-weight:500}
+.netbar .tag{margin-left:6px;background:var(--accent-soft)}
+.netbar .tag.off{background:#fff;color:var(--bad);border-color:var(--bad)}
+
+/* ---------- draw ---------- */
+.draw-grid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:24px;align-items:start}
+.pad-wrap{display:flex;flex-direction:column;gap:14px;transform:rotate(-.3deg)}
+.draw-head{display:flex;flex-direction:column;gap:6px}
+.draw-head h2{font-size:30px}
+.pad-frame{position:relative}
+#pad{display:block;width:100%;aspect-ratio:1;max-width:100%;border-radius:6px;touch-action:none;cursor:crosshair;background-color:var(--canvas);
+  background-image:var(--grain);box-shadow:inset 0 0 0 1px #2B2A4C33,0 2px 0 #2B2A4C22}
+.example-note{position:absolute;left:12px;top:12px;padding:3px 12px;font-family:var(--f-display);font-weight:700;font-size:14px;background:#F5D894dd;transform:rotate(-3deg);box-shadow:0 2px 4px #0002}
+.toolbar{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:#EFE4CF99}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:36px;height:36px;border-radius:46% 54% 52% 48%/55% 45% 55% 45%;border:0;cursor:pointer;padding:0;filter:url(#rough);box-shadow:inset -3px -4px 0 #0002,inset 2px 2px 0 #fff4;transition:transform .12s}
+.sw[aria-pressed="true"]{transform:translateY(-4px) scale(1.15);outline:2.5px solid var(--ink);outline-offset:3px}
+.widths{display:flex;gap:6px}
+.wbtn{width:42px;height:42px;border-radius:12px;border:0;background:#FFFDF8;display:grid;place-items:center;cursor:pointer;padding:0}
+.wbtn span{display:block;border-radius:50%;background:var(--ink)}
+.wbtn[aria-pressed="true"]{background:radial-gradient(ellipse at 50% 40%,#F9DE8F 0 50%,#EDBB4C 100%)}
+.tools .spacer{flex:1}
+.side{display:flex;flex-direction:column;gap:18px;min-width:0}
+.side-card{display:flex;flex-direction:column;gap:16px;transform:rotate(.4deg)}
+.field{display:flex;flex-direction:column;gap:8px}
+.field > .label,.field > label.label{font-family:var(--f-display);font-size:19px;color:var(--ink)}
+.field > .label .ic{width:26px;height:26px}
+.field small{color:var(--muted)}
+.artpick{display:flex;flex-wrap:wrap;gap:8px}
+.artpick button{min-height:38px;padding:4px 14px;border-radius:999px;border:0;background:#FFFDF8;cursor:pointer;font-family:var(--f-display);font-size:16px;font-weight:700}
+.artpick button[aria-checked="true"]{background:radial-gradient(ellipse at 50% 45%,#D9EBD5 0 45%,#9CC49A 100%)}
+
+/* ---------- wait + OOXX ---------- */
+.wait-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:14px}
+.progress{display:flex;flex-direction:column;gap:16px}
+.prow{display:flex;flex-direction:column;gap:8px}
+.prow h3{font-size:24px}
+.lvls{display:flex;gap:8px;flex-wrap:wrap}
+.lvl{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-family:var(--f-display);font-size:16px;font-weight:700;background:#FFFDF8;overflow:hidden}
+.lvl::after{content:"";position:absolute;inset:0;border:2px solid var(--line);border-radius:inherit;filter:url(#rough);pointer-events:none}
+.lvl.ready{background:radial-gradient(ellipse at 50% 45%,#D9EBD5 0 45%,#9CC49A 100%)}
+.lvl.ready::before{content:"";width:18px;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M24 5 a19 19 0 1 0 0.1 0Z%22 fill=%22%239CC49A%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M13 25 L21 33 L36 15%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat}
+.lvl.failed{background:#F6CFC6}
+.lvl.working{background:linear-gradient(90deg,#FFFDF8 0,#F5D894 50%,#FFFDF8 100%);background-size:200% 100%;animation:shimmer 1.6s linear infinite}
+.lvl.working i{width:18px;height:18px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M30 6 L42 18 L26 30 L18 22 Z%22 fill=%22%23B79AD9%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M30 6 L42 18 L26 30 L18 22 Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M18 22 C11 22 9 28 9 33 C9 37 7 39 5 41 C14 42 22 39 23 34 C24 31 25 30 26 30%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M24 12 L36 24%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat;animation:paint .8s ease-in-out infinite alternate}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:0 0}}
+@keyframes paint{from{transform:rotate(-15deg)}to{transform:rotate(15deg)}}
+.ttt{display:flex;flex-direction:column;gap:12px;align-items:center}
+.ttt > .row{width:100%}
+.ttt-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,300px);aspect-ratio:1}
+.ttt-board button{border:0;border-radius:12px;background:#FFFDF8;cursor:pointer;padding:0;min-height:0;aspect-ratio:1}
+.ttt-board button .ic{position:absolute;left:16%;top:16%;width:68%;height:68%;filter:url(#rough)}
+.ttt-board button[data-v="O"]{color:var(--blue-d)} .ttt-board button[data-v="X"]{color:var(--rose-d)}
+.ttt-board button.win{background:radial-gradient(ellipse at 50% 45%,#F9DE8F 0 50%,#EDBB4C 100%);animation:pop .4s}
+.ttt-board button:disabled{cursor:default}
+@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.ttt-status{font-family:var(--f-display);font-size:24px;font-weight:700}
+.tally{display:flex;gap:14px;font-size:14px;color:var(--muted);font-weight:500;align-items:center}
+.tally .ic{width:16px;height:16px}
+.tally b{color:var(--ink);font-family:var(--f-num)}
+.seg{display:inline-flex;border:2px solid #2B2A4C66;border-radius:999px;padding:3px;background:#FFFDF8}
+.seg button{border:0;background:none;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:14px;font-family:var(--f-display);font-weight:700;min-height:30px}
+.seg button[aria-checked="true"]{background:var(--ink);color:#FBF6EC}
+
+/* ---------- pick: paintings taped to the table ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:26px;margin-top:20px}
+.card{background:var(--grain),var(--sheet);border-radius:6px;box-shadow:var(--lift);padding:16px 14px 14px;display:flex;flex-direction:column;gap:12px;transition:transform .2s}
+.card:nth-child(1){transform:rotate(-1deg)} .card:nth-child(2){transform:rotate(.6deg)} .card:nth-child(3){transform:rotate(-.4deg)}
+.card::after{content:"";position:absolute;top:-12px;left:50%;width:92px;height:24px;margin-left:-46px;background:#F5D894b0;transform:rotate(-3deg);box-shadow:0 1px 2px #0002;filter:url(#rough)}
+.card:hover{transform:translateY(-4px) rotate(0)}
+.card.sel{box-shadow:0 0 0 4px var(--ochre),var(--lift)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card-head h3{font-size:26px}
+.card-head .tag{display:none}
+.meter{display:flex;gap:2px}
+.meter i{width:22px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z%22 fill=%22%23F0C060%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat;filter:grayscale(1) opacity(.28)}
+.meter i.f{filter:none}
+.shot{position:relative;aspect-ratio:4/3;max-width:100%;border-radius:3px;overflow:hidden;background:var(--canvas);box-shadow:inset 0 0 0 1px #2B2A4C33}
+.shot canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.shot .wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--muted);font-size:14px;background:var(--grain),radial-gradient(ellipse at 50% 50%,#FFFDF8 0 40%,#F3E6CC 100%)}
+.wait .scrib{font-family:var(--f-display);font-size:23px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px}
+.wait .scrib::before{content:"";width:34px;height:34px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M30 6 L42 18 L26 30 L18 22 Z%22 fill=%22%23B79AD9%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M30 6 L42 18 L26 30 L18 22 Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M18 22 C11 22 9 28 9 33 C9 37 7 39 5 41 C14 42 22 39 23 34 C24 31 25 30 26 30%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M24 12 L36 24%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat;animation:paint .8s ease-in-out infinite alternate}
+.ring{position:absolute;border:5px solid var(--answer);border-radius:50%;pointer-events:none;box-shadow:0 0 0 3px #fff;filter:url(#rough)}
+.ring.pulse{animation:pulse 1.4s ease-out 2}
+@keyframes pulse{0%{transform:scale(1.6);opacity:0}60%{transform:scale(.95);opacity:1}100%{transform:scale(1)}}
+.card .theme{font-family:var(--f-display);font-size:19px;font-weight:700}
+
+/* ---------- handoff / result ---------- */
+.handoff{display:grid;place-items:center;padding-block:30px}
+.handoff .sheet{width:min(100%,560px);text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center;padding:36px 28px;animation:slidein .35s ease-out}
+@keyframes slidein{from{transform:translateY(20px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.handoff h2{font-size:36px}
+.handoff .big-arrow{display:inline-flex;align-items:center;gap:12px;font-family:var(--f-display);font-weight:700;font-size:44px;line-height:1.1;color:var(--ink);padding:8px 26px;background:radial-gradient(ellipse at 50% 45%,#D3E0F6 0 50%,#93B0E2 100%);border-radius:40% 60% 50% 50%/55% 45% 55% 45%}
+.handoff .big-arrow .ic{width:52px;height:52px}
+.handoff .label{font-size:16px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;width:100%}
+.vs .big-arrow{font-size:26px!important;padding:6px 14px;background:radial-gradient(ellipse at 50% 45%,#F6B9AB 0 50%,#E8806C 100%)}
+.vs .side-score{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;align-items:center;background:#FFFDF8}
+.vs .side-score b{font-family:var(--f-num);font-size:42px}
+.vs .side-score.win{background:radial-gradient(ellipse at 50% 45%,#F9DE8F 0 50%,#EDBB4C 100%);transform:translateY(-4px) rotate(-1deg)}
+.vs .side-score.win::after{content:"";width:40px;height:40px;order:-1;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z%22 fill=%22%23F0C060%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 42 H40%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ---------- seek ---------- */
+.seek{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.seek-main{padding:14px}
+.view-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.view-bar h2{font-size:28px}
+.viewport{position:relative;overflow:auto;border-radius:4px;background:var(--canvas);box-shadow:inset 0 0 0 1px #2B2A4C33;max-height:76vh;-webkit-overflow-scrolling:touch}
+.stagebox{position:relative;width:100%}
+.stagebox canvas{display:block;width:100%;height:auto}
+#lasso{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.viewport.pan #lasso{pointer-events:none}
+.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.hud{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.counter{background:var(--grain),var(--sheet);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--lift)}
+.counter .label{font-family:var(--f-display);font-size:15px;color:var(--ink)}
+.dots{display:flex;gap:3px;flex-wrap:wrap}
+.dots i{width:26px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M8 10 H40 V32 H22 L13 40 V32 H8 Z%22 fill=%22%237FA3DB%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M8 10 H40 V32 H22 L13 40 V32 H8 Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M20 18 Q20 14 24 14 Q28 14 28 18 Q28 21 24 22 V24%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M24 28 v.5%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .25s,filter .25s}
+.dots.marker i{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z%22 fill=%22%23E8806C%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M12 17 Q13 12 17 11.5%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E")}
+.dots i:not(.f){filter:grayscale(1) opacity(.25);transform:scale(.8) rotate(-10deg)}
+.mission{display:flex;gap:10px;align-items:center;background:radial-gradient(ellipse at 50% 45%,#FBE7AE 0 55%,#F0C060 100%);border-radius:14px;padding:10px 14px;font-family:var(--f-display);font-size:18px;font-weight:700}
+.mission::after{content:"";flex:none;order:-1;width:34px;height:34px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath d=%22M24 6 a18 18 0 1 0 0.1 0Z%22 fill=%22%23E8806C%22 fill-opacity=%22.85%22 transform=%22translate%282.2 2.6%29%22/%3E%3Cpath d=%22M24 6 a18 18 0 1 0 0.1 0Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M24 13 a11 11 0 1 0 0.1 0Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M24 20 a4 4 0 1 0 0.1 0Z%22 fill=%22none%22 stroke=%22%232B2A4C%22 stroke-width=%222.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E") center/contain no-repeat}
+.panel-card{background:var(--grain),var(--sheet);border-radius:14px;padding:14px;box-shadow:var(--lift);display:flex;flex-direction:column;gap:10px}
+.panel-card > .label{font-family:var(--f-display);font-size:18px;color:var(--ink)}
+.panel-card > .label .ic{width:26px;height:26px}
+.qchips{display:flex;flex-wrap:wrap;gap:6px}
+.qchips .btn{font-family:var(--f-body);font-weight:500;font-size:13px}
+.ask{display:flex;gap:6px}
+.ask input{flex:1;min-height:42px}
+.log{display:flex;flex-direction:column;gap:10px;max-height:340px;overflow:auto}
+.log:empty{display:none}
+.qa{display:flex;flex-direction:column;gap:4px}
+.qa .q{align-self:flex-end;background:radial-gradient(ellipse at 50% 45%,#D3E0F6 0 55%,#A8C0EA 100%);padding:6px 12px;border-radius:14px 14px 4px 14px;max-width:90%;font-weight:500}
+.qa .a{align-self:flex-start;background:var(--sheet);box-shadow:var(--lift);padding:6px 12px;border-radius:14px 14px 14px 4px;max-width:92%;font-family:var(--f-display);font-size:18px}
+.confirm{display:flex;gap:8px;flex-wrap:wrap}
+.confirm .btn{flex:1}
+.toast{padding:10px 14px;border-radius:14px;background:var(--sheet);font-family:var(--f-display);font-size:17px;font-weight:700;animation:shake .35s}
+.toast.bad{background:#F8D9D1;color:var(--rose-d)}
+.toast.good{background:#DCEBD8;color:var(--good);animation:none}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.result{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:var(--r);background:var(--grain),var(--sheet);box-shadow:var(--lift);animation:slidein .35s ease-out}
+.result h3{font-size:36px;display:flex;align-items:center;gap:10px}
+.result h3 .ic{width:46px;height:46px}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.split .box{border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:#FFFDF8}
+.split .box b{font-family:var(--f-num);font-size:34px;line-height:1.1;color:var(--blue-d)}
+
+/* ---------- leaderboard ---------- */
+.board-sheet{display:flex;flex-direction:column;gap:18px;margin-top:14px}
+.board{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:15px}
+.board th,.board td{padding:8px 12px;text-align:left}
+.board td{background:#FFFDF8;border-block:1.5px solid #2B2A4C44}
+.board td:first-child{border-left:1.5px solid #2B2A4C44;border-radius:12px 0 0 12px;font-family:var(--f-display);font-weight:700}
+.board td:last-child{border-right:1.5px solid #2B2A4C44;border-radius:0 12px 12px 0}
+.board th{font-size:12px;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.board td.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;text-align:right;font-weight:500}
+.board th.num{text-align:right}
+.board tr.top td{background:#F7DC93}
+.board-wrap{overflow-x:auto}
+.rules{margin:8px 0 0;padding-left:1.2em;color:var(--muted);display:flex;flex-direction:column;gap:4px;font-size:14px}
+details > summary{cursor:pointer;font-family:var(--f-display);font-weight:700;font-size:17px}
+
+/* ---------- settings dialog ---------- */
+.dlg{border:0;border-radius:18px;box-shadow:0 30px 60px -20px rgba(40,25,10,.6);background:var(--grain),var(--sheet);color:var(--ink);padding:22px;width:min(560px,calc(100vw - 24px));overflow:visible}
+.dlg::before{content:"";position:absolute;inset:0;border:2.2px solid var(--line);border-radius:inherit;filter:url(#rough);pointer-events:none}
+.dlg::backdrop{background:#2B2A4C88;backdrop-filter:blur(3px)}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.dlg-head h2{font-size:30px;display:flex;align-items:center;gap:8px}
+.dlg-head h2 .ic{width:34px;height:34px}
+.keybox{display:flex;flex-direction:column;gap:10px;font-size:14px}
+.keybox select,.keybox input{min-height:40px;border-radius:10px;border:2px solid #2B2A4C55;background:#FFFDF8;padding:4px 10px;width:100%}
+.keybox .grid2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1.5px solid #2B2A4C66;border-radius:999px;background:#FFFDF8;font-size:13px;font-weight:700}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.pill[data-mode="claude"] i,.pill[data-mode="api"] i{background:var(--good)}
+.tech{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.tech summary{font-size:15px}
+.tech code{font-family:ui-monospace,monospace;background:var(--soft);padding:1px 5px;border-radius:5px}
+
+/* ---------- confetti: paint splats ---------- */
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.confetti i{position:absolute;top:-24px;width:14px;height:12px;border-radius:50% 40% 55% 45%;opacity:.9;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rot))}}
+
+@media (max-width:860px){
+  .wait-grid,.draw-grid,.seek{grid-template-columns:minmax(0,1fr)}
+  .viewport{max-height:none}
+  .stage-title h2{font-size:30px}
+  .steps li{padding-right:4px;font-size:0}
+  .steps li + li{margin-left:14px}
+  .steps li + li::after{left:-13px;width:11px}
+  .logo{font-size:23px}
+  .pad-wrap,.side-card,.players{transform:none}
+}
+@media (max-width:520px){
+  .modes small{display:none}
+  .modes button .ic{width:40px;height:40px}
+  .modes b{font-size:16px}
+  .vs-badge{display:none}
+  .howto-icons{flex-wrap:nowrap;gap:6px}
+  .howto-icons div{flex:1 1 0;padding:8px 4px}
+  .howto-icons .ic{width:34px;height:34px}
+  .howto-icons b{font-size:13px}
+  .howto-icons i{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter><filter id="rough-s"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.6"/></filter></defs><symbol id="i-pencil" viewBox="0 0 48 48"><path d="M9 37 L30 13 L37 20 L15 43 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M9 37 L30 13 L37 20 L15 43 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 37 L7 45 L15 43" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 17.5 L33 24.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 13 L33 10 Q35 8.5 37 10.5 L39.5 13 Q41 15 39.5 17 L37 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-wand" viewBox="0 0 48 48"><path d="M34 5 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="#B79AD9" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 42 L27 23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 5 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12 v5 M9.5 14.5 h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 32 v4 M38 34 h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-frame" viewBox="0 0 48 48"><path d="M7 10 H41 V38 H7 Z" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M30.5 17 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#F0C060"/><path d="M7 10 H41 V38 H7 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 33 L20 22 L26 29 L30 25 L37 33" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 8 L43 8 L43 40 L5 40 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-search" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 16 Q16 12.5 20 12.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-trophy" viewBox="0 0 48 48"><path d="M14 8 H34 V18 C34 26 28 30 24 30 C20 30 14 26 14 18 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M14 8 H34 V18 C34 26 28 30 24 30 C20 30 14 26 14 18 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 12 C7 12 7 21 15 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 12 C41 12 41 21 33 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 30 V36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 41 H32 L30 36 H18 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-gear" viewBox="0 0 48 48"><path d="M38.6 20.4 L42.8 21.4 L42.8 26.6 L38.6 27.6 L36.9 31.7 L39.2 35.4 L35.4 39.2 L31.7 36.9 L27.6 38.6 L26.6 42.8 L21.4 42.8 L20.4 38.6 L16.3 36.9 L12.6 39.2 L8.8 35.4 L11.1 31.7 L9.4 27.6 L5.2 26.6 L5.2 21.4 L9.4 20.4 L11.1 16.3 L8.8 12.6 L12.6 8.8 L16.3 11.1 L20.4 9.4 L21.4 5.2 L26.6 5.2 L27.6 9.4 L31.7 11.1 L35.4 8.8 L39.2 12.6 L36.9 16.3Z" fill="#A9B4C8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M38.6 20.4 L42.8 21.4 L42.8 26.6 L38.6 27.6 L36.9 31.7 L39.2 35.4 L35.4 39.2 L31.7 36.9 L27.6 38.6 L26.6 42.8 L21.4 42.8 L20.4 38.6 L16.3 36.9 L12.6 39.2 L8.8 35.4 L11.1 31.7 L9.4 27.6 L5.2 26.6 L5.2 21.4 L9.4 20.4 L11.1 16.3 L8.8 12.6 L12.6 8.8 L16.3 11.1 L20.4 9.4 L21.4 5.2 L26.6 5.2 L27.6 9.4 L31.7 11.1 L35.4 8.8 L39.2 12.6 L36.9 16.3Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 18 a6 6 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-palette" viewBox="0 0 48 48"><path d="M24 7 C12 7 6 15 6 24 C6 34 14 41 24 41 C28 41 29 38 27 35 C25 32 27 29 31 29 H35 C39 29 42 26 42 21 C42 12 34 7 24 7Z" fill="#F4E4C4" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M15 20 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#E8806C"/><path d="M23 14 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#F0C060"/><path d="M32 17 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#7FA3DB"/><path d="M15 30 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#9CC49A"/><path d="M24 7 C12 7 6 15 6 24 C6 34 14 41 24 41 C28 41 29 38 27 35 C25 32 27 29 31 29 H35 C39 29 42 26 42 21 C42 12 34 7 24 7Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-swords" viewBox="0 0 48 48"><path d="M9 9 L33 33 L36 30 L12 6Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M39 9 L15 33 L12 30 L36 6Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 8 L32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 8 L16 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 37 L37 27" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 27 L21 37" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 33 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 33 L8 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-signal" viewBox="0 0 48 48"><path d="M24 34 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 34 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 26 Q24 19 32 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20 Q24 8 38 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 14 Q24 -2 44 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-heart" viewBox="0 0 48 48"><path d="M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 17 Q13 12 17 11.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-bubble" viewBox="0 0 48 48"><path d="M8 10 H40 V32 H22 L13 40 V32 H8 Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 10 H40 V32 H22 L13 40 V32 H8 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 18 Q20 14 24 14 Q28 14 28 18 Q28 21 24 22 V24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 28 v.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eraser" viewBox="0 0 48 48"><path d="M8 30 L24 14 L36 26 L22 40 H14 Z" fill="#F2A7B8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 30 L24 14 L36 26 L22 40 H14 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 22 L28 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 40 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-undo" viewBox="0 0 48 48"><path d="M14 20 H30 C36 20 40 24 40 30 C40 36 36 40 30 40 H20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 12 L12 20 L20 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-trash" viewBox="0 0 48 48"><path d="M12 14 H36 L33 42 H15 Z" fill="#C8C2D8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 14 H36 L33 42 H15 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 14 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14 V9 H29 V14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 21 L21 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 21 L27 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eye" viewBox="0 0 48 48"><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 24 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="#2B2A4C"/><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eyeoff" viewBox="0 0 48 48"><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="#C8C2D8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 24 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 40 L40 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-refresh" viewBox="0 0 48 48"><path d="M38 20 C35 12 29 8 23 8 C14 8 8 15 8 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 28 C13 36 19 40 25 40 C34 40 40 33 40 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 10 V20 H28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 38 V28 H20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-check" viewBox="0 0 48 48"><path d="M24 5 a19 19 0 1 0 0.1 0Z" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M13 25 L21 33 L36 15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pass" viewBox="0 0 48 48"><path d="M12 6 H30 V42 H12 Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 6 H30 V42 H12 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 36 H24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 24 H45" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 19 L45 24 L40 29" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-target" viewBox="0 0 48 48"><path d="M24 6 a18 18 0 1 0 0.1 0Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 6 a18 18 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 13 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 20 a4 4 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-bulb" viewBox="0 0 48 48"><path d="M24 5 C15 5 10 12 10 19 C10 25 15 28 17 33 H31 C33 28 38 25 38 19 C38 12 33 5 24 5Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 5 C15 5 10 12 10 19 C10 25 15 28 17 33 H31 C33 28 38 25 38 19 C38 12 33 5 24 5Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 38 H30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 43 H28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 18 Q21 13 26 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-crown" viewBox="0 0 48 48"><path d="M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 42 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-star" viewBox="0 0 48 48"><path d="M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-close" viewBox="0 0 48 48"><path d="M12 12 L36 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 12 L12 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-play" viewBox="0 0 48 48"><path d="M14 8 L40 24 L14 40 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M14 8 L40 24 L14 40 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-brush" viewBox="0 0 48 48"><path d="M30 6 L42 18 L26 30 L18 22 Z" fill="#B79AD9" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M30 6 L42 18 L26 30 L18 22 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 22 C11 22 9 28 9 33 C9 37 7 39 5 41 C14 42 22 39 23 34 C24 31 25 30 26 30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 12 L36 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-hourglass" viewBox="0 0 48 48"><path d="M16 24 L12 38 H36 L32 24Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 6 H36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 42 H36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6 C14 16 22 20 24 24 C26 20 34 16 34 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 42 C14 32 22 28 24 24 C26 28 34 32 34 42" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-sparkle" viewBox="0 0 48 48"><path d="M44.0 24.0 L28.9 28.9 L24.0 44.0 L19.1 28.9 L4.0 24.0 L19.1 19.1 L24.0 4.0 L28.9 19.1Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M44.0 24.0 L28.9 28.9 L24.0 44.0 L19.1 28.9 L4.0 24.0 L19.1 19.1 L24.0 4.0 L28.9 19.1Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 8 v6 M35 11 h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 36 v5 M7.5 38.5 h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-rain" viewBox="0 0 48 48"><path d="M12 28 C6 28 5 20 11 18 C11 11 19 8 24 12 C27 7 37 8 37 16 C43 16 44 28 36 28 Z" fill="#A9B4C8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 28 C6 28 5 20 11 18 C11 11 19 8 24 12 C27 7 37 8 37 16 C43 16 44 28 36 28 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 34 L14 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 34 L23 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 34 L32 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-zoomin" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 20 H25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 15 V25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-zoomout" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 20 H25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-back" viewBox="0 0 48 48"><path d="M40 24 H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14 L9 24 L19 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-flag" viewBox="0 0 48 48"><path d="M12 8 H38 L32 17 L38 26 H12 Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 8 H38 L32 17 L38 26 H12 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 6 V44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-o" viewBox="0 0 48 48"><path d="M24 9 C14 8 8 15 9 25 C10 34 17 40 26 38 C35 36 40 28 38 19 C36 12 30 9 22 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-x" viewBox="0 0 48 48"><path d="M11 10 C19 19 27 28 38 39" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 10 C29 18 20 28 10 38" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pen" viewBox="0 0 48 48"><path d="M10 38 L32 16 L36 20 L14 42Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M10 38 L32 16 L36 20 L14 42Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 38 L8 44 L14 42" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 8 L40 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<div class="bg-deco" aria-hidden="true"></div>
+<div class="app">
+  <header class="top">
+    <button class="logo" id="homeBtn" aria-label="回到首頁">畫中藏畫<span class="seal">藏</span></button>
+    <ol class="steps" id="steps" aria-label="遊戲進度">
+      <li data-s="draw"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>畫</li><li data-s="wait"><svg class="ic" aria-hidden="true"><use href="#i-wand"/></svg>藏</li><li data-s="pick"><svg class="ic" aria-hidden="true"><use href="#i-frame"/></svg>挑</li><li data-s="seek"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>找</li>
+    </ol>
+    <div class="hud-btns">
+      <button class="icon-btn" id="boardBtn" aria-label="排行榜" title="排行榜"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg></button>
+      <button class="icon-btn" id="setBtn" aria-label="設定" title="設定"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+  <div class="netbar" id="netBar" role="status" hidden></div>
+
+  <!-- 0. home / lobby -->
+  <section id="stage-home" class="home">
+    <div class="hero">
+      <div class="hero-logo"><h1>畫中藏畫</h1><span class="seal">藏</span></div>
+      <p class="tagline"><b>你畫</b>・AI 藏・<b>朋友找</b></p>
+    </div>
+    <div class="sheet players" id="playersBar">
+      <div class="modes" id="modeSeg" role="radiogroup" aria-label="玩法">
+        <button role="radio" data-mode="single" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><b>輪流出題</b><small>一人畫、一人找</small></button>
+        <button role="radio" data-mode="battle" aria-checked="false"><svg class="ic" aria-hidden="true"><use href="#i-swords"/></svg><b>同台對戰</b><small>一台裝置互考</small></button>
+        <button role="radio" data-mode="net" aria-checked="false"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg><b>連線對戰</b><small>兩台裝置同時玩</small></button>
+      </div>
+      <div class="names" id="namesBox">
+        <label><span class="av a">A</span><input id="nameA" maxlength="12" autocomplete="off" placeholder="玩家 A 的名字" aria-label="玩家 A 的名字"></label>
+        <span class="vs-badge">VS</span>
+        <label><span class="av b">B</span><input id="nameB" maxlength="12" autocomplete="off" placeholder="玩家 B 的名字" aria-label="玩家 B 的名字"></label>
+      </div>
+      <div class="netpanel" id="netPanel" hidden>
+        <input id="netName" maxlength="12" autocomplete="off" placeholder="例如：小明">
+        <input id="netCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="房號" aria-label="房號">
+      </div>
+      <p class="modehint" id="modeHint"></p>
+      <button class="btn primary huge" id="startBtn">開始遊戲</button>
+    </div>
+    <div class="howto-icons" aria-label="怎麼玩">
+      <div><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg><b>畫一樣東西</b></div><i aria-hidden="true">›</i>
+      <div><svg class="ic" aria-hidden="true"><use href="#i-wand"/></svg><b>AI 把它藏進畫裡</b></div><i aria-hidden="true">›</i>
+      <div><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><b>朋友問提示、圈出來</b></div>
+    </div>
+  </section>
+
+  <!-- 1. A draws -->
+  <section id="stage-draw" class="draw-grid" hidden>
+    <div class="sheet pad-wrap">
+      <div class="draw-head">
+        <span class="who" id="drawWho">玩家 A</span>
+        <h2 id="drawTitle">畫一樣東西</h2>
+      </div>
+      <div class="pad-frame">
+        <canvas id="pad" width="400" height="400" aria-label="畫布"></canvas>
+        <span class="example-note" id="exampleNote">範例・直接畫就會清掉</span>
+      </div>
+      <div class="toolbar">
+        <div class="swatches" id="swatches" role="group" aria-label="顏色"></div>
+        <div class="tools">
+          <div class="widths" id="widths" role="group" aria-label="線寬"></div>
+          <span class="spacer"></span>
+          <button class="btn small" id="eraser" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-eraser"/></svg>擦</button>
+          <button class="btn small" id="undo"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg>復原</button>
+          <button class="btn small" id="clear"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>清空</button>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="sheet side-card">
+        <div class="field">
+          <label for="what" class="label"><svg class="ic" aria-hidden="true"><use href="#i-pen"/></svg>這是什麼？</label>
+          <input id="what" maxlength="30" placeholder="例如：戴帽子的貓（只有 AI 看得到）">
+        </div>
+        <div class="field">
+          <span class="label" id="artLabel"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg>畫風</span>
+          <div class="artpick" id="artPick" role="radiogroup" aria-labelledby="artLabel"></div>
+          <input id="customStyle" maxlength="40" placeholder="例如：吉卜力、像素風" hidden>
+        </div>
+        <div id="prints" hidden></div>
+      </div>
+      <button class="btn primary huge" id="goGen">交給 AI 藏起來</button>
+    </div>
+  </section>
+
+  <!-- 1b. waiting for the pictures: tic-tac-toe -->
+  <section id="stage-wait" hidden>
+    <div class="stage-title">
+      <span class="who" id="waitLabel">大家一起</span>
+      <h2 id="waitTitle">AI 藏畫中…先來一局 OOXX！</h2>
+      <p id="waitText"></p>
+    </div>
+    <div class="wait-grid">
+      <div class="sheet ttt" id="ttt"></div>
+      <div class="sheet progress">
+        <div id="waitRows" class="progress"></div>
+        <button class="btn primary big" id="waitGo" disabled>等圖片生成…</button>
+        <small class="muted" id="waitNote"></small>
+      </div>
+    </div>
+  </section>
+
+  <!-- leaderboard -->
+  <section id="stage-board" hidden>
+    <div class="row-between">
+      <div class="stage-title"><span class="who" id="boardScope">這台裝置</span><h2>排行榜</h2></div>
+      <button class="btn" id="boardBack"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>回到遊戲</button>
+    </div>
+    <div class="sheet board-sheet">
+      <div class="board-wrap"><table class="board" id="boardTable"></table></div>
+      <details><summary>怎麼算分？</summary>
+        <ul class="rules">
+          <li>難度倍率：容易 ×1、普通 ×1.5、困難 ×2。</li>
+          <li>找畫的人：找到得 1000 − 100×提問 − 200×圈錯，再乘倍率，最少 100 分。</li>
+          <li>出題的人：對方每問 1 題 +80、每圈錯 1 次 +160、沒找到 +240，再乘倍率。</li>
+        </ul>
+      </details>
+      <div><span class="label">最近的對局</span><div class="board-wrap"><table class="board" id="boardRecent"></table></div></div>
+      <div class="row"><button class="btn small" id="boardClear">清空排行榜</button></div>
+    </div>
+  </section>
+
+  <!-- 2. AI hides, A picks -->
+  <section id="stage-pick" hidden>
+    <div class="row-between">
+      <div class="stage-title">
+        <span class="who" id="pickWho">玩家 A</span>
+        <h2 id="pickTitle">挑一張要給 B 找的畫</h2>
+        <p>按「偷看答案」確認藏在哪，別讓對手看到！</p>
+      </div>
+      <button class="btn" id="backDraw"><svg class="ic" aria-hidden="true"><use href="#i-back"/></svg>重畫</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- 3. Hand off -->
+  <section id="stage-handoff" class="handoff" hidden>
+    <div class="sheet" id="handoffSheet"></div>
+  </section>
+
+  <!-- 4. B seeks -->
+  <section id="stage-seek" class="seek" hidden>
+    <div class="sheet seek-main">
+      <div class="view-bar">
+        <div class="draw-head"><span class="who" id="seekWho">玩家 B</span><h2 id="seekTitle">找出 A 的畫</h2></div>
+        <div class="row">
+          <button class="btn small" id="zoomBtn" aria-pressed="false">放大</button>
+          <button class="btn small" id="panBtn" aria-pressed="false" hidden>移動畫面</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="stagebox" id="stagebox">
+          <canvas id="scene" width="1200" height="900" aria-label="藏著畫的場景"></canvas>
+          <canvas id="lasso" width="1200" height="900" aria-label="在這裡圈出藏起來的畫"></canvas>
+        </div>
+      </div>
+    </div>
+    <aside class="panel" id="panel">
+      <div class="hud">
+        <div class="counter"><span class="label">圈選機會</span><div class="dots marker" id="triesDots"></div></div>
+        <div class="counter"><span class="label">提問次數</span><div class="dots" id="qDots"></div></div>
+      </div>
+      <p class="mission" id="seekHelp">把藏起來的畫圈出來！</p>
+      <div id="confirmBox" hidden class="confirm">
+        <button class="btn marker big" id="confirmLasso">就是這裡！</button>
+        <button class="btn big" id="redoLasso">重圈</button>
+      </div>
+      <div id="toast" class="toast" hidden></div>
+      <div id="result" hidden></div>
+      <div class="panel-card" id="askBox">
+        <span class="label"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg>問 AI 提示</span>
+        <div class="qchips" id="qchips"></div>
+        <form class="ask" id="askForm">
+          <input id="askInput" maxlength="80" placeholder="自己問，例如：它在房子附近嗎？" autocomplete="off">
+          <button class="btn primary" id="askBtn">問</button>
+        </form>
+        <small class="muted" id="askNote"></small>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </aside>
+  </section>
+
+  <dialog class="dlg" id="setDlg" aria-labelledby="setTitle">
+    <div class="dlg-head"><h2 id="setTitle"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>設定</h2><button class="icon-btn" id="setClose" aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="keybox" id="keybox">
+      <div class="row"><span class="label">AI 狀態</span><span class="pill" id="aiPill" data-mode="checking"><i></i><span>連線中…</span></span></div>
+      <div class="grid2">
+        <label for="engineSel" class="label">生圖引擎</label>
+        <select id="engineSel">
+          <option value="auto">自動（本地模型 → Claude → 內建）</option>
+          <option value="local">本地模型優先（失敗才用備案）</option>
+          <option value="claude">Claude（不用本地模型）</option>
+          <option value="builtin">只用內建塗鴉庫</option>
+        </select>
+        <label for="localUrl" class="label">本地模型網址</label>
+        <input id="localUrl" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:5000">
+        <label for="localHider" class="label">本地藏法</label>
+        <select id="localHider">
+          <option value="">照伺服器預設（有顯示卡就用擴散模型）</option>
+          <option value="diffusion">擴散模型（SD 1.5＋ControlNet，GPU）</option>
+          <option value="lite">筆觸拼貼（CPU）</option>
+        </select>
+      </div>
+      <div class="row"><button class="btn small" id="localTest" type="button">測試連線</button><span class="status-line" id="localStatus"></span></div>
+      <div id="apiKeyRow" hidden>
+        <input id="apikey" type="password" autocomplete="off" placeholder="Anthropic API 金鑰 sk-ant-…（只存在這個分頁的記憶體）">
+      </div>
+      <details class="tech"><summary>給主持人：本地模型與連線對戰</summary>
+        <p>在原型資料夾執行 <code>python local_bridge.py</code>，再打開 <code>http://127.0.0.1:5000/game</code>。連不上時自動改用 Claude，再不行用內建塗鴉庫。</p>
+        <p>連線對戰：改執行 <code>python local_bridge.py --lan</code>，兩台裝置都打開它印出的網址（<code>http://電腦IP:5000/game</code>）。</p>
+      </details>
+    </div>
+  </dialog>
+</div>
+
+<script>
+(() => {
+"use strict";
+const W = 1200, H = 900, PS = 400, TAU = Math.PI * 2;
+const $ = s => document.querySelector(s);
+const PALETTE = [["墨黑","#1d1f24"],["靛藍","#2f49d1"],["朱紅","#e0412b"],["草綠","#2e9d55"],["橘黃","#f2a516"],["紫","#8b3fc9"],["棕","#8a5a35"],["粉紅","#ef6fa8"]];
+const COLOR_NAME = Object.fromEntries(PALETTE.map(([n, c]) => [c, n]));
+const WIDTHS = [2, 4, 7, 12];
+const LEVELS = [
+  { id: "easy", name: "容易", dots: 1, mult: 1 },
+  { id: "medium", name: "普通", dots: 2, mult: 1.5 },
+  { id: "hard", name: "困難", dots: 3, mult: 2 },
+];
+/* each player has a slot (their drawing and their pictures); S.strokes etc. always mean the active slot */
+const SLOT_KEYS = ["strokes", "isExample", "style", "orig", "variants", "chosen", "genArt", "genFor", "drawingVersion", "art", "what", "customStyle"];
+const newSlot = idx => ({ idx, strokes: [], isExample: false, style: null, orig: null, variants: [], chosen: null, genArt: null, genFor: "", drawingVersion: 0, art: "none", what: "", customStyle: "" });
+const S = { stage: "draw", color: PALETTE[0][1], width: 4, erase: false, b: null,
+  slots: [newSlot(0), newSlot(1)], netNames: ["", ""], mode: "single", setter: 0, plan: [], planAt: 0, prevStage: "draw", battle: [] };
+S.cur = S.slots[0];
+for (const k of SLOT_KEYS) Object.defineProperty(S, k, { get() { return S.cur[k]; }, set(v) { S.cur[k] = v; } });
+const withSlot = (G, fn) => { const prev = S.cur; S.cur = G; try { return fn(); } finally { S.cur = prev; } };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+S.names = store.get("hh-names", ["玩家 A", "玩家 B"]);
+const nameOf = i => ((S.mode === "net" ? S.netNames[i] : S.names[i]) || "").trim() || (i ? "玩家 B" : "玩家 A");
+
+/* ---------- small helpers ---------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pick = (arr, r) => arr[Math.floor(r() * arr.length)];
+function pickWeighted(items, r) { let x = r(); for (const it of items) { x -= it.share; if (x <= 0) return it; } return items[items.length - 1]; }
+function el(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; }
+function canvasEl(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function bboxOf(strokes) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const s of strokes) for (const p of s.p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return isFinite(x0) ? { x0, y0, x1, y1 } : null; }
+const toBlob = (c, type = "image/png", q) => new Promise(res => c.toBlob(res, type, q));
+
+/* ---------- stroke rendering (shared by the pad and the scene) ---------- */
+function drawStroke(ctx, s) {
+  const p = s.p; if (!p.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+  ctx.strokeStyle = ctx.fillStyle = s.erase ? "#000" : s.c;
+  ctx.lineWidth = s.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (s.a != null) ctx.globalAlpha = s.a;
+  ctx.beginPath();
+  if (p.length === 1) { ctx.arc(p[0][0], p[0][1], s.w / 2, 0, TAU); ctx.fill(); }
+  else {
+    ctx.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+    const l = p[p.length - 1]; ctx.lineTo(l[0], l[1]); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------- style fingerprint ---------- */
+function smoothPts(p, k) { return p.map((_, i) => { let x = 0, y = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(p.length - 1, i + k); j++) { x += p[j][0]; y += p[j][1]; n++; } return [x / n, y / n]; }); }
+function analyze(strokes) {
+  const ink = strokes.filter(s => !s.erase && s.p.length);
+  const cm = new Map(), wm = new Map();
+  let tot = 0, segs = 0, jit = 0, drift = 0, jn = 0, closed = 0;
+  for (const s of ink) {
+    let L = 0; for (let i = 1; i < s.p.length; i++) L += dist(s.p[i - 1], s.p[i]);
+    L = Math.max(L, 1); tot += L; segs += Math.max(1, s.p.length - 1);
+    cm.set(s.c, (cm.get(s.c) || 0) + L); wm.set(s.w, (wm.get(s.w) || 0) + L);
+    if (s.p.length >= 9) { const a = smoothPts(s.p, 2), b = smoothPts(s.p, 6); for (let i = 0; i < s.p.length; i++) { jit += dist(s.p[i], a[i]); drift += dist(a[i], b[i]); } jn += s.p.length; }
+    if (L > 40 && dist(s.p[0], s.p[s.p.length - 1]) < L * .15) closed++;
+  }
+  const colors = [...cm].sort((a, b) => b[1] - a[1]).map(([c, l]) => ({ c, share: l / tot }));
+  const widths = [...wm].sort((a, b) => b[1] - a[1]).map(([w, l]) => ({ w, share: l / tot }));
+  return {
+    n: ink.length,
+    colors: colors.length ? colors : [{ c: PALETTE[0][1], share: 1 }],
+    widths: widths.length ? widths : [{ w: 4, share: 1 }],
+    mainW: widths[0]?.w || 4,
+    spacing: clamp(segs ? tot / segs : 3, 1.5, 8),
+    jitter: clamp(jn ? jit / jn : .6, .15, 3),
+    drift: clamp(jn ? drift / jn * 1.4 : 1, .4, 5),
+    avgLen: ink.length ? tot / ink.length : 0,
+    closed: ink.length ? closed / ink.length : 0,
+  };
+}
+function qualityWord(st) { const q = st.jitter + st.drift * .5; return q < 1 ? "穩定" : q < 1.8 ? "略帶抖動" : "潦草奔放"; }
+
+/* ---------- turning clean points into A's hand ---------- */
+function catmull(pts, sp) {
+  if (pts.length < 2) return pts.map(p => [p[0], p[1]]);
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const n = Math.max(1, Math.ceil(dist(p1, p2) / sp));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t;
+      const f = j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3);
+      out.push([f(0), f(1)]);
+    }
+  }
+  out.push(pts[pts.length - 1].slice());
+  return out;
+}
+function resample(pts, sp) {
+  if (pts.length < 3) return catmull(pts, sp);
+  const pieces = []; let cur = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    cur.push(pts[i]);
+    const a = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]], b = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+    const ang = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
+    if (ang > .9 && Math.hypot(...a) > 6 && Math.hypot(...b) > 6) { pieces.push(cur); cur = [pts[i]]; }
+  }
+  cur.push(pts[pts.length - 1]); pieces.push(cur);
+  const out = [];
+  pieces.forEach((pc, j) => { const seg = catmull(pc, sp); if (j > 0) seg.shift(); out.push(...seg); });
+  return out;
+}
+function makeNoise(r) { const v = Array.from({ length: 256 }, () => r() * 2 - 1); return x => { const i = Math.floor(x), f = x - i, s = f * f * (3 - 2 * f); return v[i & 255] * (1 - s) + v[(i + 1) & 255] * s; }; }
+function humanize(pts, st, r, k = 1) {
+  const d = resample(pts, Math.max(2, st.spacing));
+  const n = d.length; if (n < 2) return d;
+  const L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + dist(d[i - 1], d[i]));
+  const lo = makeNoise(r), hi = makeNoise(r);
+  const loA = clamp(st.drift * 1.2, .5, 5) * k, hiA = clamp(st.jitter, .15, 2.5) * k;
+  return d.map((p, i) => {
+    const a = d[Math.max(0, i - 1)], b = d[Math.min(n - 1, i + 1)];
+    const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+    const off = lo(L[i] / 70) * loA + hi(L[i] / 9) * hiA;
+    return [p[0] - ty / l * off, p[1] + tx / l * off];
+  });
+}
+
+/* ---------- built-in doodle library (used when Claude is unavailable, and for the example) ---------- */
+function ell(cx, cy, rx, ry, { n = 28, a0 = 0, a1 = TAU, bump = 0, freq = 5, ph = 0 } = {}) { const p = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, k = 1 + bump * Math.sin(a * freq + ph); p.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); } return p; }
+const D = {
+  tree: (x, y, s, r) => ({ label: "樹", strokes: [[[x - s * .07, y + s * .5], [x - s * .06, y + s * .05]], [[x + s * .07, y + s * .5], [x + s * .06, y + s * .05]], ell(x, y - s * .18, s * .36, s * .3, { n: 36, bump: .12, freq: 7, ph: r() * 6 })] }),
+  house: (x, y, s) => ({ label: "房子", strokes: [[[x - s * .38, y - s * .02], [x - s * .38, y + s * .45], [x + s * .38, y + s * .45], [x + s * .38, y - s * .02]], [[x - s * .48, y + s * .02], [x, y - s * .42], [x + s * .48, y + s * .02]], [[x - s * .1, y + s * .45], [x - s * .1, y + s * .18], [x + s * .08, y + s * .18], [x + s * .08, y + s * .45]], [[x + s * .17, y + s * .06], [x + s * .3, y + s * .06], [x + s * .3, y + s * .19], [x + s * .17, y + s * .19], [x + s * .17, y + s * .06]]] }),
+  cloud: (x, y, s, r) => ({ label: "雲", strokes: [ell(x, y, s * .45, s * .2, { n: 40, bump: .18, freq: 6, ph: r() * 6 })] }),
+  sun: (x, y, s) => { const st = [ell(x, y, s * .2, s * .2, { n: 24 })]; for (let i = 0; i < 8; i++) { const a = i * TAU / 8; st.push([[x + Math.cos(a) * s * .28, y + Math.sin(a) * s * .28], [x + Math.cos(a) * s * .44, y + Math.sin(a) * s * .44]]); } return { label: "太陽", strokes: st }; },
+  mountain: (x, y, s) => ({ label: "山", strokes: [[[x - s * .55, y + s * .35], [x - s * .18, y - s * .3], [x + s * .02, y - s * .02], [x + s * .22, y - s * .38], [x + s * .55, y + s * .35]], [[x + s * .12, y - s * .2], [x + s * .18, y - s * .14], [x + s * .24, y - s * .22], [x + s * .31, y - s * .15]]] }),
+  grass: (x, y, s, r) => { const st = []; for (let i = 0; i < 5; i++) { const b = x - s * .4 + i * s * .2; st.push([[b - s * .06, y - s * .15 - r() * s * .1], [b, y + s * .12], [b + s * .07, y - s * .2 - r() * s * .1]]); } return { label: "草", strokes: st }; },
+  flower: (x, y, s, r) => { const cy = y - s * .18; const st = [[[x, y + s * .48], [x + s * .04, y + s * .2], [x, cy + s * .1]], ell(x, cy, s * .07, s * .07, { n: 14 })]; const o = r() * TAU; for (let i = 0; i < 5; i++) { const a = o + i * TAU / 5; st.push(ell(x + Math.cos(a) * s * .15, cy + Math.sin(a) * s * .15, s * .08, s * .08, { n: 14 })); } st.push(ell(x + s * .1, y + s * .3, s * .09, s * .04, { n: 14 })); return { label: "花", strokes: st }; },
+  star: (x, y, s) => { const p = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * TAU / 10, rr = i % 2 ? s * .18 : s * .42; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } return { label: "星星", strokes: [p] }; },
+  fish: (x, y, s) => ({ label: "魚", strokes: [ell(x - s * .05, y, s * .32, s * .18, { n: 30 }), [[x + s * .25, y], [x + s * .48, y - s * .17], [x + s * .48, y + s * .17], [x + s * .25, y]], ell(x - s * .22, y - s * .04, s * .03, s * .03, { n: 10 })] }),
+  bird: (x, y, s) => ({ label: "鳥", strokes: [[[x - s * .3, y + s * .02], [x - s * .16, y - s * .12], [x, y + s * .03], [x + s * .16, y - s * .12], [x + s * .3, y + s * .02]]] }),
+  heart: (x, y, s) => { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * TAU; p.push([x + 16 * Math.sin(t) ** 3 * s / 40, y - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s / 40]); } return { label: "愛心", strokes: [p] }; },
+  spiral: (x, y, s) => { const p = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU * 2.6, rr = s * .42 * i / 60; p.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); } return { label: "漩渦", strokes: [p] }; },
+  leaf: (x, y, s, r) => { const a = r() * TAU, rot = (px, py) => [x + px * Math.cos(a) - py * Math.sin(a), y + px * Math.sin(a) + py * Math.cos(a)]; const top = [], bot = []; for (let i = 0; i <= 12; i++) { const t = i / 12, px = (t - .5) * s * .8, py = Math.sin(t * Math.PI) * s * .18; top.push(rot(px, -py)); bot.push(rot(px, py)); } return { label: "葉子", strokes: [top, bot, [rot(-s * .5, 0), rot(s * .4, 0)]] }; },
+  cup: (x, y, s) => ({ label: "杯子", strokes: [[[x - s * .28, y - s * .25], [x - s * .22, y + s * .32], [x + s * .22, y + s * .32], [x + s * .28, y - s * .25]], ell(x, y - s * .25, s * .28, s * .06, { n: 20 }), ell(x + s * .33, y, s * .1, s * .13, { n: 14, a0: -Math.PI / 2, a1: Math.PI / 2 })] }),
+  rock: (x, y, s, r) => ({ label: "石頭", strokes: [ell(x, y, s * .3, s * .18, { n: 26, bump: .1, freq: 4, ph: r() * 6 })] }),
+  wave: (x, y, s) => { const st = []; for (let k = 0; k < 2; k++) { const p = []; for (let i = 0; i <= 24; i++) { const t = i / 24; p.push([x - s * .6 + t * s * 1.2, y + k * s * .18 + Math.sin(t * TAU * 2 + k) * s * .06]); } st.push(p); } return { label: "海浪", strokes: st }; },
+  balloon: (x, y, s) => { const p = []; for (let i = 0; i <= 16; i++) { const t = i / 16; p.push([x + Math.sin(t * TAU * 1.5) * s * .04, y + s * .05 + t * s * .45]); } return { label: "氣球", strokes: [ell(x, y - s * .15, s * .16, s * .2, { n: 24 }), p] }; },
+  moon: (x, y, s) => ({ label: "月亮", strokes: [ell(x, y, s * .3, s * .3, { n: 24, a0: Math.PI * .35, a1: Math.PI * 1.65 }), ell(x + s * .12, y, s * .22, s * .25, { n: 20, a0: Math.PI * .4, a1: Math.PI * 1.6 })] }),
+  shell: (x, y, s) => { const arc = ell(x, y, s * .3, s * .24, { n: 22, a0: Math.PI, a1: TAU }); arc.push([x + s * .3, y + s * .1], [x - s * .3, y + s * .1], [x - s * .3, y]); const st = [arc]; for (let i = 1; i < 5; i++) { const a = Math.PI + i * Math.PI / 5; st.push([[x, y + s * .08], [x + Math.cos(a) * s * .28, y + Math.sin(a) * s * .22]]); } return { label: "貝殼", strokes: st }; },
+  cat: (x, y, s) => ({ label: "貓", strokes: [ell(x, y, s * .34, s * .3, { n: 34 }), [[x - s * .28, y - s * .14], [x - s * .24, y - s * .46], [x - s * .08, y - s * .29]], [[x + s * .08, y - s * .29], [x + s * .24, y - s * .46], [x + s * .28, y - s * .14]], ell(x - s * .12, y - s * .04, s * .025, s * .04, { n: 10 }), ell(x + s * .12, y - s * .04, s * .025, s * .04, { n: 10 }), [[x - s * .04, y + s * .06], [x, y + s * .1], [x + s * .04, y + s * .06]], [[x - s * .1, y + s * .1], [x - s * .4, y + s * .04]], [[x - s * .1, y + s * .14], [x - s * .4, y + s * .18]], [[x + s * .1, y + s * .1], [x + s * .4, y + s * .04]], [[x + s * .1, y + s * .14], [x + s * .4, y + s * .18]]] }),
+};
+const THEMES = [
+  { name: "郊外的午後", kinds: ["tree", "house", "cloud", "sun", "mountain", "grass", "flower", "bird", "rock", "balloon"] },
+  { name: "海邊散步", kinds: ["wave", "fish", "sun", "cloud", "bird", "rock", "star", "balloon", "shell"] },
+  { name: "小花園", kinds: ["flower", "leaf", "grass", "tree", "heart", "spiral", "cup", "cloud", "bird"] },
+  { name: "夜空與屋頂", kinds: ["star", "moon", "house", "cloud", "tree", "bird", "spiral", "heart"] },
+];
+
+/* ---------- pad ---------- */
+const pad = $("#pad"), pctx = pad.getContext("2d");
+let cur = null, raf = 0;
+function renderPad() { raf = 0; pctx.clearRect(0, 0, PS, PS); for (const s of S.strokes) drawStroke(pctx, s); }
+function schedulePad() { if (!raf) raf = requestAnimationFrame(renderPad); }
+function padPt(e) { const r = pad.getBoundingClientRect(); return [+((e.clientX - r.left) * PS / r.width).toFixed(1), +((e.clientY - r.top) * PS / r.height).toFixed(1)]; }
+pad.addEventListener("pointerdown", e => {
+  if (S.isExample) { S.strokes = []; S.isExample = false; $("#exampleNote").hidden = true; }
+  pad.setPointerCapture(e.pointerId);
+  cur = { c: S.color, w: S.width, erase: S.erase, p: [padPt(e)] };
+  S.strokes.push(cur); schedulePad();
+});
+pad.addEventListener("pointermove", e => {
+  if (!cur) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (evs.length ? evs : [e])) { const q = padPt(ev), l = cur.p[cur.p.length - 1]; if (dist(q, l) >= 1.5) cur.p.push(q); }
+  schedulePad();
+});
+const endStroke = () => { if (!cur) return; cur = null; drawingChanged(); };
+pad.addEventListener("pointerup", endStroke);
+pad.addEventListener("pointercancel", endStroke);
+
+function drawingChanged() { S.drawingVersion++; renderPad(); S.style = analyze(S.strokes); renderPrints(); $("#goGen").disabled = !canGo(); }
+function canGo() { return S.strokes.some(s => !s.erase) && (S.mode !== "net" || !!NET.pid); }
+
+function buildTools() {
+  const sw = $("#swatches");
+  for (const [name, c] of PALETTE) {
+    const b = el("button", { class: "sw", "aria-label": name, title: name, "aria-pressed": String(c === S.color) });
+    b.style.background = c;
+    b.onclick = () => { S.color = c; S.erase = false; syncTools(); };
+    sw.append(b);
+  }
+  const wd = $("#widths");
+  for (const w of WIDTHS) {
+    const b = el("button", { class: "wbtn", "aria-label": `線寬 ${w}`, "data-w": w }, el("span"));
+    b.firstChild.style.width = b.firstChild.style.height = Math.max(3, w * 1.4) + "px";
+    b.onclick = () => { S.width = w; syncTools(); };
+    wd.append(b);
+  }
+  const ap = $("#artPick");
+  for (const [id, a] of Object.entries(ART)) {
+    const b = el("button", { role: "radio", "aria-checked": String(id === S.art), "data-id": id, text: id === "none" ? "我的筆觸" : id === "custom" ? "自訂…" : a.name });
+    b.onclick = () => { S.art = id; [...ap.children].forEach(x => x.setAttribute("aria-checked", String(x.dataset.id === id))); $("#customStyle").hidden = id !== "custom"; if (id === "custom") $("#customStyle").focus(); };
+    ap.append(b);
+  }
+  $("#eraser").onclick = () => { S.erase = !S.erase; syncTools(); };
+  $("#undo").onclick = () => { S.strokes.pop(); drawingChanged(); };
+  $("#clear").onclick = () => { S.strokes = []; S.isExample = false; $("#exampleNote").hidden = true; drawingChanged(); };
+  syncTools();
+}
+function syncTools() {
+  [...$("#swatches").children].forEach((b, i) => b.setAttribute("aria-pressed", String(!S.erase && PALETTE[i][1] === S.color)));
+  [...$("#widths").children].forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.w === S.width)));
+  $("#eraser").setAttribute("aria-pressed", String(S.erase));
+  $("#eraser").classList.toggle("marker", S.erase);
+}
+function renderPrints() {
+  const st = S.style, box = $("#prints"); box.replaceChildren();
+  const cell = (label, value, extra) => el("div", {}, el("span", { class: "label", text: label }), extra || el("b", { text: value }));
+  const chips = el("div", { class: "chips" });
+  st.colors.slice(0, 5).forEach(c => { const ch = el("span", { class: "chip", title: `${COLOR_NAME[c.c] || c.c} ${Math.round(c.share * 100)}%` }); ch.style.background = c.c; ch.style.width = Math.max(10, c.share * 70) + "px"; chips.append(ch); });
+  box.append(
+    cell("用色", "", chips),
+    cell("主要線寬", `${st.mainW}px`),
+    cell("筆畫", `${st.n} 筆`),
+    cell("線條", qualityWord(st)),
+    cell("平均筆長", `${Math.round(st.avgLen)}px`),
+    cell("封閉形狀", `${Math.round(st.closed * 100)}%`),
+  );
+}
+function loadExample() {
+  const r = mulberry32(7), st = { spacing: 3, jitter: .7, drift: 1.1 };
+  const cat = D.cat(200, 222, 300);
+  S.strokes = cat.strokes.map((p, i) => ({ c: i < 3 ? PALETTE[0][1] : i < 5 ? PALETTE[1][1] : PALETTE[2][1], w: i < 3 ? 5 : 4, p: humanize(p, st, r).map(q => [+q[0].toFixed(1), +q[1].toFixed(1)]) }));
+  S.strokes.push({ c: PALETTE[4][1], w: 7, p: humanize([[150, 330], [175, 345], [200, 336], [225, 346], [250, 332]], st, r) });
+  S.isExample = true; $("#exampleNote").hidden = false;
+  S.what = ""; $("#what").value = "";
+  drawingChanged();
+}
+
+/* ---------- cropping A's drawing exactly ---------- */
+function cropDrawing() {
+  const src = canvasEl(PS, PS), sx = src.getContext("2d");
+  for (const s of S.strokes) drawStroke(sx, s);
+  const d = sx.getImageData(0, 0, PS, PS).data;
+  let x0 = PS, y0 = PS, x1 = -1, y1 = -1;
+  for (let y = 0; y < PS; y++) for (let x = 0; x < PS; x++) if (d[(y * PS + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(PS - 1, x1 + 2); y1 = Math.min(PS - 1, y1 + 2);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = canvasEl(w, h);
+  c.getContext("2d").drawImage(src, -x0, -y0);
+  const id = c.getContext("2d").getImageData(0, 0, w, h).data, mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) mask[i] = id[i * 4 + 3];
+  return { canvas: c, w, h, ox: x0, oy: y0, mask };
+}
+async function drawingBlob() {
+  const o = S.orig, k = clamp(320 / Math.max(o.w, o.h), 1, 2), m = 24;
+  const c = canvasEl(Math.round(o.w * k + m * 2), Math.round(o.h * k + m * 2)), x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = "high"; x.drawImage(o.canvas, m, m, o.w * k, o.h * k);
+  return toBlob(c);
+}
+
+/* ---------- settings + local image model (the team's SD 1.5 / ControlNet prototype via local_bridge.py) ---------- */
+const SET = store.get("hh-settings", {});
+SET.engine = ["auto", "local", "claude", "builtin"].includes(SET.engine) ? SET.engine : "auto";
+SET.hider = ["", "diffusion", "lite"].includes(SET.hider) ? SET.hider : "";
+const servedByBridge = /^https?:$/.test(location.protocol) && (/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) || /^\/game\/?/.test(location.pathname));
+SET.url = servedByBridge ? location.origin : SET.url || "http://127.0.0.1:5000";
+const saveSettings = () => store.set("hh-settings", { engine: SET.engine, hider: SET.hider, url: SET.url });
+const LOCAL = { ok: false, engine: "", ai: false, checkedAt: 0, error: "" };
+LOCAL.base = () => (SET.url || "").trim().replace(/\/+$/, "");
+function timeoutSignal(ms, parent) {
+  const c = new AbortController(), id = setTimeout(() => c.abort(), ms);
+  if (parent) parent.addEventListener("abort", () => c.abort(), { once: true });
+  c.signal.addEventListener("abort", () => clearTimeout(id), { once: true });
+  return c.signal;
+}
+LOCAL.probe = async () => {
+  LOCAL.checkedAt = Date.now();
+  if (!LOCAL.base()) { LOCAL.ok = false; LOCAL.error = "沒有填網址"; return false; }
+  try {
+    const r = await fetch(LOCAL.base() + "/api/bridge", { signal: timeoutSignal(2500) });
+    const j = await r.json();
+    LOCAL.ok = !!j.ok; LOCAL.engine = j.engine || ""; LOCAL.ai = !!j.ai; LOCAL.diffusion = !!j.diffusion; LOCAL.error = "";
+  } catch (e) { LOCAL.ok = false; LOCAL.error = "連不上"; }
+  renderLocalStatus(); if (typeof updatePill === "function") updatePill();
+  if (typeof renderNetPanel === "function") renderNetPanel();
+  return LOCAL.ok;
+};
+function renderLocalStatus() {
+  const s = $("#localStatus"); if (!s) return;
+  s.className = "status-line " + (LOCAL.ok ? "ok" : "bad");
+  s.textContent = LOCAL.ok ? `已連上：${LOCAL.engine === "diffusion" ? "擴散模型（GPU）" : "筆觸拼貼（CPU）"}${LOCAL.diffusion ? "" : "，這台沒有可用的顯示卡"}${LOCAL.ai ? "，伺服器有 Claude" : ""}`
+    : LOCAL.checkedAt ? `本地模型${LOCAL.error || "連不上"}，會改用備案。` : "";
+}
+const wantLocal = () => SET.engine === "auto" || SET.engine === "local";
+/* A's strokes as the prototype expects them: {points, width, color} on a 512×512 canvas */
+function localStrokes(G) {
+  const k = 512 / PS;
+  return G.strokes.filter(s => !s.erase && s.p.length > 1).map(s => ({ points: s.p.map(q => [+(q[0] * k).toFixed(1), +(q[1] * k).toFixed(1)]), width: +(s.w * k).toFixed(2), color: isHex(s.c) ? s.c : "#1d1f24" }));
+}
+LOCAL.hide = async (G, signal) => {
+  const r = await fetch(LOCAL.base() + "/api/hide", {
+    method: "POST", signal, headers: { "content-type": "application/json" },
+    body: JSON.stringify({ strokes: localStrokes(G), label: (G.what || "").trim(), engine: SET.hider || undefined }),
+  }).catch(e => { throw { code: signal?.aborted ? "cancelled" : "local_offline", message: String(e) }; });
+  if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw { code: "local_error", message: m || r.status }; }
+  const j = await r.json();
+  if (!Array.isArray(j.candidates) || !j.candidates.length) throw { code: "local_error", message: "沒有圖片" };
+  return j;
+};
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej({ code: "local_error", message: "圖片讀不出來" }); im.src = src; });
+/* a square picture from the model, laid into the 1200×900 scene; the answer mask is A's placed strokes */
+async function localVariant(c, data) {
+  const img = await loadImg(c.image), N = c.size || img.naturalWidth || 768;
+  const cv = canvasEl(W, H), x = cv.getContext("2d"), side = H, ox = Math.round((W - side) / 2), k = side / N;
+  x.fillStyle = "#e9e6df"; x.fillRect(0, 0, W, H);
+  x.save(); x.filter = "blur(22px) saturate(.85) brightness(1.04)"; x.drawImage(img, -80, (H - W) / 2 - 80, W + 160, W + 160); x.restore();
+  x.drawImage(img, ox, 0, side, side);
+  x.save(); x.strokeStyle = "rgba(0,0,0,.12)"; x.lineWidth = 2; x.strokeRect(ox + 1, 1, side - 2, side - 2); x.restore();
+  const [bx, by, bw, bh] = c.box || [0, 0, N, N];
+  const hx = clamp(Math.round(ox + bx * k), 0, W - 2), hy = clamp(Math.round(by * k), 0, H - 2);
+  const hw = Math.max(2, Math.min(W - hx, Math.ceil(bw * k))), hh = Math.max(2, Math.min(H - hy, Math.ceil(bh * k)));
+  const mc = canvasEl(hw, hh), m = mc.getContext("2d");
+  if (c.placed?.length) {
+    m.strokeStyle = "#000"; m.lineCap = m.lineJoin = "round";
+    for (const s of c.placed) {
+      if (!s.points?.length) continue;
+      m.lineWidth = Math.max(4, (s.width || 4) * k * 1.8); m.beginPath();
+      s.points.forEach((q, j) => { const X = ox + q[0] * k - hx, Y = q[1] * k - hy; j ? m.lineTo(X, Y) : m.moveTo(X, Y); });
+      m.stroke();
+    }
+  } else { m.fillRect(0, 0, hw, hh); }
+  const id = m.getImageData(0, 0, hw, hh).data, mask = new Uint8Array(hw * hh);
+  for (let i = 0; i < mask.length; i++) mask[i] = id[i * 4 + 3];
+  const diff = data.engine === "diffusion";
+  const changes = diff ? ["場景裡的東西排成你的畫的形狀"] : ["縮放旋轉後藏進你的筆觸拼成的塗鴉"];
+  return {
+    canvas: cv, hide: { x: hx, y: hy, w: hw, h: hh }, cell: null, rend: { w: hw, h: hh, mask, changes },
+    things: 0, theme: c.scene_zh || (diff ? "本地模型的場景" : "你的筆觸拼成的塗鴉森林"), objects: [], artName: "",
+    areaK: diff ? 1.6 : 3, source: diff ? "本地・擴散模型" : "本地・筆觸拼貼",
+    info: (diff ? "Stable Diffusion 讓場景自己排成你的畫的形狀，形狀比較大，要圈得剛好才算。" : "原型的筆觸拼貼：用你的線條碎片當背景。") +
+      (c.weak ? " 這張的形狀可能不太明顯，可以重新生成。" : "") + (data.seconds ? ` 花了 ${Math.round(data.seconds)} 秒。` : ""),
+  };
+}
+
+/* ---------- Claude access ---------- */
+const AI = { mode: "checking", sample: null, imgMax: 0, key: "" };
+AI.available = () => AI.mode === "claude" || AI.mode === "api";
+AI.ready = (async () => {
+  if (!window.claude || typeof window.claude.use !== "function") { AI.mode = "none"; $("#apiKeyRow").hidden = false; return; }
+  let s = null; try { s = await window.claude.use("sample"); } catch (e) { s = null; }
+  if (!s) { AI.mode = "none"; return; }
+  AI.sample = s; AI.mode = "claude";
+  try { const lim = await s.limits(); AI.imgMax = lim?.images?.maxCount || 0; } catch (e) { AI.imgMax = 0; }
+})().finally(updatePill);
+function updatePill() {
+  const p = $("#aiPill"), useLocal = LOCAL.ok && SET.engine !== "claude" && SET.engine !== "builtin";
+  p.dataset.mode = useLocal ? "api" : AI.mode;
+  const base = SET.engine === "builtin" ? "內建塗鴉庫" : { checking: "連線中…", claude: "Claude 協作中", api: "Claude API", none: "本機生成模式" }[AI.mode];
+  p.lastElementChild.textContent = useLocal ? `本地模型・${LOCAL.engine === "diffusion" ? "擴散模型" : "筆觸拼貼"}${AI.available() ? "＋Claude 備案" : ""}` : base;
+  const can = AI.available();
+  $("#askForm").hidden = !can;
+  $("#askNote").textContent = can ? "每問一題用掉一次提問" : "點上面的問題來問，每題用掉一次提問";
+}
+$("#apikey").addEventListener("input", e => { AI.key = e.target.value.trim(); if (!window.claude) { AI.mode = AI.key ? "api" : "none"; updatePill(); } });
+function looseJSON(t) {
+  try { return JSON.parse(t); } catch (e) {}
+  const f = t.match(/```(?:json)?\s*([\s\S]*?)```/); if (f) { try { return JSON.parse(f[1]); } catch (e) {} }
+  const a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf("}"), t.lastIndexOf("]"));
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw { code: "invalid_json" };
+}
+const b64 = blob => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+async function callApi(prompt, images, signal, maxTokens) {
+  const content = [];
+  for (const b of images) content.push({ type: "image", source: { type: "base64", media_type: b.type || "image/png", data: await b64(b) } });
+  content.push({ type: "text", text: prompt });
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", signal,
+    headers: { "content-type": "application/json", "x-api-key": AI.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: maxTokens, messages: [{ role: "user", content }] }),
+  }).catch(e => { throw { code: signal?.aborted ? "cancelled" : "upstream_error", message: String(e) }; });
+  if (!r.ok) throw { code: r.status === 401 ? "not_granted" : "upstream_error", message: await r.text() };
+  const j = await r.json();
+  return (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
+}
+async function askClaude(prompt, images, { signal, tier = "default", json = false, onText, maxTokens = 12000 } = {}) {
+  await AI.ready;
+  if (AI.mode === "claude") {
+    const imgs = AI.imgMax ? images.slice(0, AI.imgMax) : [];
+    if (images.length && !imgs.length) prompt += "\n\n(The images could not be attached in this view; rely on the text description.)";
+    const opts = { signal, modelTier: tier, cache: false };
+    if (imgs.length) opts.images = imgs;
+    if (onText) opts.onText = onText;
+    return json ? AI.sample.json(prompt, opts) : (await AI.sample(prompt, opts)).text;
+  }
+  if (AI.mode === "api") { const t = await callApi(prompt, images, signal, maxTokens); if (onText) onText({ text: t }); return json ? looseJSON(t) : t; }
+  throw { code: "no_ai" };
+}
+function aiGaveUp(e) {
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(e?.code)) { AI.mode = "none"; updatePill(); }
+}
+
+/* ---------- art styles ---------- */
+const ART = {
+  none:       { name: "不指定", fill: "wash", line: "hand", paper: "#ffffff", prompt: null,
+                pal: { sky: null, ground: null, list: [] } },
+  impression: { name: "印象派", fill: "dabs", line: "hand", paper: "#fbf8f1",
+                prompt: "Impressionism in the manner of Monet: soft daylight, broken luminous color, pastel sky, dappled light",
+                pal: { sky: "#bcd7ee", ground: "#b3d39a", list: ["#9cc3e6", "#f3d9a4", "#a8d5a2", "#e9a6b5", "#c9b6e4", "#f6e7b0"] } },
+  vangogh:    { name: "梵谷", fill: "swirl", line: "hand", paper: "#f6efd9",
+                prompt: "Van Gogh post-impressionism: swirling sky, bold complementary blues and yellows, expressive movement",
+                pal: { sky: "#2c5ca8", ground: "#c9a43b", list: ["#1f4e9c", "#f2c230", "#3a7d44", "#e07b24", "#6fa8dc", "#f5e08a"] } },
+  cubism:     { name: "立體派（畢卡索）", fill: "facets", line: "straight", paper: "#e9e0cf",
+                prompt: "Picasso-style cubism: fragmented angular planes, several viewpoints at once, muted ochres, browns, greys and blues, geometric shapes",
+                pal: { sky: "#c9b79c", ground: "#8c7b66", list: ["#b08d57", "#7a6a58", "#5c7a8c", "#c9b79c", "#8c5a3c", "#3f4a54"] } },
+  ukiyoe:     { name: "浮世繪", fill: "woodblock", line: "straight", paper: "#efe6cf",
+                prompt: "Japanese ukiyo-e woodblock print: flat color areas, bold outlines, Prussian blue, vermilion and cream, stylized waves, clouds and mountains",
+                pal: { sky: "#e8d9b5", ground: "#b9c7a0", list: ["#1f3b73", "#c8432b", "#e8d9b5", "#3d6b4f", "#d9a441", "#7d9cc0"] } },
+  ink:        { name: "水墨", fill: "ink", line: "ink", paper: "#f3f0e6",
+                prompt: "Chinese ink wash painting: monochrome greys and black, generous empty space, misty mountains, pine and bamboo",
+                pal: { sky: null, ground: "#d8d4c8", list: ["#2b2b2b", "#555555", "#7a7a7a", "#a0a0a0", "#c8c8c8"] } },
+  crayon:     { name: "蠟筆童畫", fill: "crayon", line: "crayon", paper: "#ffffff",
+                prompt: "a child's crayon drawing: bright primary colors, simple shapes, a smiling sun, scribbled coloring",
+                pal: { sky: "#9fd3f5", ground: "#7cb342", list: ["#e53935", "#fdd835", "#43a047", "#1e88e5", "#fb8c00", "#8e24aa"] } },
+  pop:        { name: "普普", fill: "pop", line: "straight", paper: "#ffffff",
+                prompt: "pop art in the manner of Lichtenstein and Warhol: bright flat saturated colors, thick black outlines, comic-book look",
+                pal: { sky: "#4fc3f7", ground: "#ffd600", list: ["#ffd600", "#e53935", "#1e88e5", "#00bfa5", "#ff4081", "#ffffff"] } },
+  custom:     { name: "自訂", fill: "flat", line: "hand", paper: "#ffffff", prompt: "",
+                pal: { sky: "#cfe0ee", ground: "#c7d8a8", list: ["#9cc3e6", "#f3d9a4", "#a8d5a2", "#e9a6b5", "#c9b6e4", "#f6e7b0"] } },
+};
+function currentArt() {
+  const id = S.art || "none", a = ART[id];
+  if (id === "custom") { const t = (S.customStyle || "").trim(); return t ? { id, ...a, name: t, prompt: t } : { id: "none", ...ART.none }; }
+  return { id, ...a };
+}
+
+/* color helpers */
+function hexToHsl(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return [0, 0, 50];
+  const n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return [h, s * 100, l * 100];
+}
+function shade(hex, dh = 0, ds = 0, dl = 0) { const [h, s, l] = hexToHsl(hex); return `hsl(${(h + dh + 360) % 360} ${clamp(s + ds, 0, 100)}% ${clamp(l + dl, 3, 97)}%)`; }
+const gray = hex => `hsl(0 0% ${hexToHsl(hex)[2]}%)`;
+const isHex = c => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
+/* fills, painted in the chosen style */
+function polyPath(c, p) { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (const q of p) c.lineTo(q[0], q[1]); c.closePath(); }
+const flow = (x, y) => Math.sin(x * .008) * 1.6 + Math.cos(y * .011) * 1.6 + Math.sin((x + y) * .004) * 2;
+function paintFill(c, f, mode, r) {
+  const p = f.p, col = f.c, bb = bboxOf([{ p }]); if (!bb || p.length < 3) return;
+  c.save(); polyPath(c, p);
+  const big = (bb.x1 - bb.x0) * (bb.y1 - bb.y0) > W * H * .2;
+  const grad = () => { const g = c.createLinearGradient(0, bb.y0, 0, bb.y1); g.addColorStop(0, shade(col, 0, -6, 10)); g.addColorStop(1, shade(col, 0, 4, -8)); return g; };
+  if (mode === "wash") { c.globalAlpha = .32; c.fillStyle = big ? grad() : col; c.fill(); }
+  else if (mode === "flat") { c.fillStyle = big ? grad() : col; c.fill(); }
+  else if (mode === "dabs" || mode === "swirl") {
+    c.fillStyle = shade(col, 0, 0, 6); c.fill(); c.clip(); c.lineCap = "round";
+    const sw = mode === "dabs" ? { step: 9, len: [8, 15], w: [4, 7] } : { step: 9, len: [14, 24], w: [4, 6] };
+    for (let y = bb.y0 - 10; y < bb.y1 + 10; y += sw.step) for (let x = bb.x0 - 10; x < bb.x1 + 10; x += sw.step) {
+      const px = x + r() * sw.step, py = y + r() * sw.step, a = mode === "dabs" ? -.6 + r() * .5 : flow(px, py) + (r() - .5) * .3, L = lerp(sw.len[0], sw.len[1], r());
+      c.strokeStyle = shade(col, (r() - .5) * 16, (r() - .5) * 10, (r() - .5) * 20); c.lineWidth = lerp(sw.w[0], sw.w[1], r());
+      c.beginPath(); c.moveTo(px - Math.cos(a) * L / 2, py - Math.sin(a) * L / 2); c.lineTo(px + Math.cos(a) * L / 2, py + Math.sin(a) * L / 2); c.stroke();
+    }
+  } else if (mode === "facets") {
+    c.fillStyle = col; c.fill(); c.clip();
+    const n = 5 + Math.floor(r() * 6), bw = bb.x1 - bb.x0, bh = bb.y1 - bb.y0;
+    for (let i = 0; i < n; i++) {
+      const pts = []; const k = 3 + Math.floor(r() * 2); for (let j = 0; j < k; j++) pts.push([bb.x0 + r() * bw, bb.y0 + r() * bh]);
+      polyPath(c, pts); c.globalAlpha = .7; c.fillStyle = shade(col, (r() - .5) * 24, (r() - .5) * 20, (r() - .5) * 34); c.fill();
+      c.globalAlpha = .6; c.lineWidth = 1.5; c.strokeStyle = "#3a3129"; c.stroke();
+    }
+    c.restore(); c.save(); polyPath(c, p); c.lineWidth = 3; c.strokeStyle = "#2a2522"; c.stroke();
+  } else if (mode === "woodblock") {
+    c.fillStyle = col; c.fill(); c.clip();
+    const g = c.createLinearGradient(0, bb.y0, 0, bb.y1); g.addColorStop(0, shade(col, 0, 0, -14)); g.addColorStop(.55, col); g.addColorStop(1, col);
+    c.fillStyle = g; c.fillRect(bb.x0, bb.y0, bb.x1 - bb.x0, bb.y1 - bb.y0);
+    c.globalAlpha = .07; c.strokeStyle = "#000"; c.lineWidth = 1;
+    for (let y = bb.y0; y < bb.y1; y += 3) { c.beginPath(); c.moveTo(bb.x0, y + r() * 2); c.lineTo(bb.x1, y + r() * 2); c.stroke(); }
+    c.restore(); c.save(); polyPath(c, p); c.lineWidth = 2.5; c.strokeStyle = "#26221f"; c.stroke();
+  } else if (mode === "ink") {
+    c.filter = "blur(4px)"; c.fillStyle = gray(col);
+    for (let k = 0; k < 3; k++) { c.globalAlpha = .2; c.save(); c.translate((r() - .5) * 10, (r() - .5) * 10); polyPath(c, p); c.fill(); c.restore(); }
+    c.filter = "none";
+  } else if (mode === "crayon") {
+    c.clip(); c.strokeStyle = col; c.lineWidth = 3; c.globalAlpha = .75; c.lineCap = "round";
+    const a = (r() - .5) * 1.2, ca = Math.cos(a), sa = Math.sin(a), cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2, R = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0) / 2 + 6;
+    c.beginPath();
+    for (let t = -R, flip = 0; t < R; t += 5, flip ^= 1) {
+      const x1 = cx + ca * -R - sa * t, y1 = cy + sa * -R + ca * t, x2 = cx + ca * R - sa * (t + 2.5), y2 = cy + sa * R + ca * (t + 2.5);
+      if (flip) { c.moveTo(x2 + r() * 3, y2 + r() * 3); c.lineTo(x1 + r() * 3, y1 + r() * 3); } else { c.moveTo(x1 + r() * 3, y1 + r() * 3); c.lineTo(x2 + r() * 3, y2 + r() * 3); }
+    }
+    c.stroke();
+  } else if (mode === "pop") {
+    c.fillStyle = col; c.fill(); c.clip(); c.fillStyle = shade(col, 0, 0, -20);
+    for (let y = bb.y0; y < bb.y1 + 10; y += 10) for (let x = bb.x0 + ((y / 10) % 2) * 5; x < bb.x1 + 10; x += 10) { c.beginPath(); c.arc(x, y, 2.2, 0, TAU); c.fill(); }
+    c.restore(); c.save(); polyPath(c, p); c.lineWidth = 4; c.strokeStyle = "#111"; c.stroke();
+  }
+  c.restore();
+}
+/* lines, in A's hand unless the style says otherwise */
+function paintLine(c, s, mode, alpha) {
+  if (mode === "straight") { drawStroke(c, { ...s, p: s.raw, w: s.w * 1.25, a: alpha }); return; }
+  if (mode === "ink") {
+    const p = s.p; c.save(); c.strokeStyle = gray(s.c); c.lineCap = "round"; c.globalAlpha = alpha;
+    for (let i = 1; i < p.length; i++) { const t = i / p.length; c.lineWidth = s.w * (.45 + 1.1 * Math.sin(t * Math.PI)); c.beginPath(); c.moveTo(p[i - 1][0], p[i - 1][1]); c.lineTo(p[i][0], p[i][1]); c.stroke(); }
+    c.restore(); return;
+  }
+  if (mode === "crayon") { for (const [dx, dy] of [[0, 0], [1.2, -.8], [-1, 1]]) drawStroke(c, { ...s, p: s.p.map(q => [q[0] + dx, q[1] + dy]), w: s.w * .6, a: .55 * alpha }); return; }
+  drawStroke(c, { ...s, a: alpha });
+}
+
+/* A's drawing, redrawn in the chosen style: same strokes, same place, new brushwork */
+function fillFor(hex, art, r) {
+  const [h, sat] = hexToHsl(hex), list = art.pal.list;
+  if (!list.length) return shade(hex, 0, -10, 30);
+  if (sat < 15) return pick(list, r);
+  const d = x => { const dh = Math.abs(hexToHsl(x)[0] - h); return Math.min(dh, 360 - dh); };
+  return list.slice().sort((a, b) => d(a) - d(b))[0];
+}
+/* how much the hidden drawing is reshaped at each difficulty */
+const VARY = {
+  easy: { rot: [0, 5], scale: [.78, .9], mirror: 0, clean: 1 },
+  medium: { rot: [4, 10], scale: [.6, .72], mirror: .25, clean: 2 },
+  hard: { rot: [6, 14], scale: [.45, .58], mirror: .4, clean: 3 },
+};
+function renderHidden(art, level) {
+  const o = S.orig, v = VARY[level], r = mulberry32((Math.random() * 2 ** 31) | 0);
+  const cx = o.ox + o.w / 2, cy = o.oy + o.h / 2, size = Math.max(o.w, o.h);
+  const deg = v.rot ? (r() < .5 ? -1 : 1) * lerp(v.rot[0], v.rot[1], r()) : 0, rot = deg * Math.PI / 180;
+  const k = lerp(v.scale[0], v.scale[1], r()), mirror = r() < v.mirror;
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const tf = q => { const x = (q[0] - cx) * (mirror ? -1 : 1) * k, y = (q[1] - cy) * k; return [x * cs - y * sn, x * sn + y * cs]; };
+  // smooth out the wobble so the reshaped drawing reads as one clean, whole object
+  const strokes = S.strokes.map(s => ({ ...s, w: Math.max(1, s.w * k), p: (v.clean && s.p.length > 4 ? smoothPts(s.p, v.clean) : s.p).map(tf) }));
+  const bb = bboxOf(strokes.filter(s => !s.erase)) || { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const m = Math.max(...strokes.map(s => s.w)) / 2 + 12;
+  const changes = [];
+  if (deg) changes.push(`轉了 ${Math.round(Math.abs(deg))}°`);
+  if (Math.abs(k - 1) > .02) changes.push(k < 1 ? `縮小到 ${Math.round(k * 100)}%` : `放大到 ${Math.round(k * 100)}%`);
+  if (mirror) changes.push("左右翻轉");
+  if (v.clean) changes.push("線條修順");
+  if (art.id !== "none") changes.push(`改成${art.name}`);
+  if (level !== "easy") changes.push("顏色和線寬配合周圍");
+  return { strokes, ox: m - bb.x0, oy: m - bb.y0, w: Math.ceil(bb.x1 - bb.x0 + m * 2), h: Math.ceil(bb.y1 - bb.y0 + m * 2), changes };
+}
+/* paint the reshaped drawing, borrowing colors and line weight from what surrounds it */
+function paintHidden(g, art, level, near, r) {
+  if (!g.strokes) return g;
+  const c = canvasEl(g.w, g.h), x = c.getContext("2d"), len = s => s.p.reduce((a, q, i) => i ? a + dist(s.p[i - 1], q) : 0, 0);
+  x.translate(g.ox, g.oy);
+  let strokes = g.strokes;
+  if (level !== "easy" && near.lines.length) {
+    const own = [...new Set(strokes.filter(s => !s.erase).map(s => s.c))], map = new Map();
+    const hueGap = (a, b) => { const [ha, sa, la] = hexToHsl(a), [hb, sb, lb] = hexToHsl(b); const dh = Math.min(Math.abs(ha - hb), 360 - Math.abs(ha - hb)); return (sa < 15 || sb < 15 ? Math.abs(la - lb) * 2 : dh) + Math.abs(sa - sb) * .3; };
+    own.forEach(col => map.set(col, isHex(col) ? near.lines.filter(n => isHex(n.c)).sort((a, b) => hueGap(col, a.c) - hueGap(col, b.c))[0]?.c || col : col));
+    strokes = strokes.map(s => s.erase ? s : { ...s, c: map.get(s.c), w: (s.w + near.w) / 2 });
+  }
+  const dark = art.line === "straight" ? "#1d1a17" : null;
+  if (art.id !== "none") for (const s of strokes) {
+    if (s.erase || s.p.length < 9) continue;
+    const L = len(s);
+    if (L > 40 && dist(s.p[0], s.p[s.p.length - 1]) < Math.max(16, L * .15)) {
+      const fc = fillFor(s.c, art, r);
+      paintFill(x, { p: s.p, c: fc }, art.fill === "wash" ? "flat" : art.fill, r);
+    }
+  }
+  for (const s of strokes) { if (s.erase) drawStroke(x, s); else paintLine(x, { ...s, raw: s.p, c: dark || s.c }, art.line, 1); }
+  const id = x.getImageData(0, 0, c.width, c.height).data, mask = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < mask.length; i++) mask[i] = id[i * 4 + 3];
+  return { canvas: c, w: g.w, h: g.h, mask, changes: g.changes };
+}
+function nearbyPalette(objects, hide) {
+  const hc = [hide.x + hide.w / 2, hide.y + hide.h / 2], lines = new Map(), fills = new Map(); let wsum = 0, wn = 0;
+  for (const ob of objects) {
+    if (!ob.bbox || BACKDROP.has(ob.label)) continue;
+    const oc = [(ob.bbox.x0 + ob.bbox.x1) / 2, (ob.bbox.y0 + ob.bbox.y1) / 2]; if (dist(oc, hc) > 320) continue;
+    for (const s of ob.hs) { lines.set(s.c, (lines.get(s.c) || 0) + s.p.length); wsum += s.w * s.p.length; wn += s.p.length; }
+    for (const f of ob.ff) fills.set(f.c, (fills.get(f.c) || 0) + 1);
+  }
+  const norm = m => { const t = [...m.values()].reduce((a, b) => a + b, 0); return [...m].map(([c, n]) => ({ c, share: n / t })); };
+  return { lines: norm(lines), fills: norm(fills), w: wn ? wsum / wn : 4 };
+}
+
+/* a last pass over the whole picture: the same brushwork and paper grain everywhere, so no part looks pasted on */
+function finishPass(c, art, r) {
+  const mode = art.fill;
+  if (mode === "dabs" || mode === "swirl" || mode === "crayon") {
+    const img = c.getImageData(0, 0, W, H).data, step = mode === "crayon" ? 12 : 10;
+    c.save(); c.lineCap = "round";
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+      const px = x + r() * step, py = y + r() * step;
+      const sx = clamp(Math.round(px + (r() - .5) * 12), 0, W - 1), sy = clamp(Math.round(py + (r() - .5) * 12), 0, H - 1), k = (sy * W + sx) * 4;
+      const a = mode === "swirl" ? flow(px, py) : mode === "crayon" ? -.9 + r() * .3 : -.6 + r() * .5, L = lerp(7, 13, r());
+      c.globalAlpha = .26; c.strokeStyle = `rgb(${img[k]},${img[k + 1]},${img[k + 2]})`; c.lineWidth = lerp(2.5, 4.5, r());
+      c.beginPath(); c.moveTo(px - Math.cos(a) * L / 2, py - Math.sin(a) * L / 2); c.lineTo(px + Math.cos(a) * L / 2, py + Math.sin(a) * L / 2); c.stroke();
+    }
+    c.restore();
+  }
+  c.save();
+  for (let i = 0; i < 9000; i++) { c.globalAlpha = r() * .05; c.fillStyle = r() < .5 ? "#000" : "#fff"; c.fillRect(r() * W, r() * H, 1.5, 1.5); }
+  c.restore();
+}
+
+/* ---------- scene composition ---------- */
+const LEVEL_SPEC = {
+  easy: { n: 70, objs: "10-14", alpha: 1, clip: null, local: { count: 12, spread: .75, keepOut: 20 } },
+  medium: { n: 110, objs: "18-26", alpha: 1, clip: null, local: { count: 22, spread: .45, keepOut: -1 } },
+  hard: { n: 160, objs: "28-40", alpha: 1, clip: null, local: { count: 36, spread: .25, keepOut: -1 } },
+};
+function sceneColor(st, r) { return pickWeighted(st.colors, r).c; }
+function sceneWidth(st, r) { return pickWeighted(st.widths, r).w * lerp(.85, 1.15, r()); }
+const BACKDROP = new Set(["天空", "地面", "地平線", "影子", "背景", "牆", "地板", "草地", "海", "水面"]);
+const SKY_KINDS = new Set(["cloud", "sun", "bird", "moon", "star", "balloon"]);
+
+/* where each of the three pictures hides the drawing: different thirds of the canvas, center rarely */
+function pickHideSpots(n, r, exclude, rends) {
+  const cells = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (!exclude.includes(j * 3 + i)) cells.push({ i, j, k: Math.pow(r(), 1 / (i === 1 && j === 1 ? .25 : 1)) });
+  cells.sort((a, b) => b.k - a.k);
+  return cells.slice(0, n).map(({ i, j }, t) => { const o = rends[t]; return {
+    cell: j * 3 + i, rend: o,
+    x: Math.round(clamp(lerp(i * W / 3 + 10, (i + 1) * W / 3 - o.w - 10, r()), 24, W - o.w - 24)),
+    y: Math.round(clamp(lerp(j * H / 3 + 10, (j + 1) * H / 3 - o.h - 10, r()), 24, H - o.h - 24)),
+    w: o.w, h: o.h,
+  }; });
+}
+
+function localScene(level, st, r, hide, art) {
+  const spec = LEVEL_SPEC[level].local, theme = pick(THEMES, r), styled = art.id !== "none", pal = art.pal;
+  const fillCol = () => styled ? pick(pal.list, r) : sceneColor(st, r);
+  const lineCol = () => styled && art.line !== "hand" ? "#2a2522" : sceneColor(st, r);
+  const inSky = hide.y + hide.h < H * .45;
+  const groundY = inSky ? lerp(H * .62, H * .75, r()) : clamp(hide.y + hide.h + lerp(-6, 8, r()), H * .4, H - 30);
+  const objects = [];
+  const groundPoly = () => { const p = [[0, H], [0, groundY]]; for (let x = 0; x <= W; x += 60) p.push([x, groundY + Math.sin(x / 140 + 1) * 10]); p.push([W, H]); return p; };
+  if (styled) {
+    if (pal.sky) objects.push({ label: "天空", fills: [{ c: pal.sky, p: [[0, 0], [W, 0], [W, groundY + 12], [0, groundY + 12]] }], strokes: [] });
+    if (pal.ground) objects.push({ label: "地面", fills: [{ c: pal.ground, p: groundPoly() }], strokes: [] });
+  }
+  const gl = []; for (let x = -10; x <= W + 10; x += 40) gl.push([x, groundY + Math.sin(x / 140 + 1) * 10]);
+  objects.push({ label: "地平線", fills: [], strokes: [{ p: gl, c: lineCol(), w: sceneWidth(st, r) }] });
+  // things that tie A's drawing into the picture
+  const bx = hide.x, by = hide.y + hide.h, bw = hide.w;
+  if (!inSky) objects.push({ label: "影子", fills: styled ? [{ c: shade(pal.ground || "#999999", 0, 0, -18), p: ell(bx + bw / 2, by + 2, bw * .55, 9, { n: 18 }) }] : [], strokes: [{ p: [[bx - 12, by + 5], [bx + bw * .3, by + 9], [bx + bw * .7, by + 8], [bx + bw + 12, by + 4]], c: lineCol(), w: sceneWidth(st, r) * .8 }] });
+  else { const d = D.cloud(bx + bw / 2 + lerp(-40, 40, r()), by + 26, Math.max(120, bw * 1.1), r); objects.push({ label: "雲", fills: styled ? [{ c: pick(pal.list, r), p: d.strokes[0] }] : [], strokes: d.strokes.map(p => ({ p, c: lineCol(), w: sceneWidth(st, r) })) }); }
+  const keep = spec.keepOut >= 0 ? { x: hide.x - spec.keepOut, y: hide.y - spec.keepOut, w: hide.w + spec.keepOut * 2, h: hide.h + spec.keepOut * 2 } : null;
+  const placed = [];
+  for (let t = 0; t < 1200 && placed.length < spec.count; t++) {
+    const kind = theme.kinds[(placed.length + Math.floor(r() * 3)) % theme.kinds.length];
+    if (S.what && S.what.includes(D[kind](0, 0, 10, r).label)) continue;
+    const sky = SKY_KINDS.has(kind) && !["wave", "fish", "shell"].includes(kind);
+    const s = lerp(level === "hard" ? 60 : 80, level === "easy" ? 200 : 170, r());
+    const x = lerp(s / 2 + 16, W - s / 2 - 16, r());
+    const y = sky ? lerp(s / 2 + 16, Math.max(s / 2 + 20, groundY - s * .6), r()) : lerp(Math.min(groundY - s * .3, H - s / 2 - 16), H - s / 2 - 16, r());
+    const box = { x: x - s / 2, y: y - s / 2, w: s, h: s };
+    if (keep && overlap(box, keep)) continue;
+    if (placed.some(o => Math.hypot(o.x - x, o.y - y) < (o.s + s) / 2 * spec.spread)) continue;
+    placed.push({ x, y, s, kind });
+  }
+  placed.sort((a, b) => a.y - b.y); // back to front
+  for (const o of placed) {
+    const d = D[o.kind](o.x, o.y, o.s, r), main = lineCol(), w = sceneWidth(st, r), fc = fillCol();
+    const fills = styled ? d.strokes.filter(p => p.length > 8 && dist(p[0], p[p.length - 1]) < 12).map(p => ({ p, c: fc })) : (r() < .35 ? d.strokes.filter(p => p.length > 8 && dist(p[0], p[p.length - 1]) < 12).slice(0, 1).map(p => ({ p, c: fc })) : []);
+    objects.push({ label: d.label, fills, strokes: d.strokes.map(p => ({ p, c: r() < .85 ? main : lineCol(), w })) });
+  }
+  return { theme: theme.name, objects };
+}
+
+function scenePrompt(level, st, hide, art) {
+  const o = hide.rend, label = (S.what || "").trim(), spec = LEVEL_SPEC[level];
+  const box = `x=${hide.x}..${hide.x + hide.w}, y=${hide.y}..${hide.y + hide.h}`;
+  const where = regionName(hide.x + hide.w / 2, hide.y + hide.h / 2);
+  const lv = {
+    easy: `EASY. A full scene with ${spec.objs} different things. The target stays close to A's original and is visible, but it is not the focal point: it sits among things of similar size and shares some colors with its surroundings. About ${spec.n} strokes.`,
+    medium: `MEDIUM. A complete scene with ${spec.objs} different things. Camouflage the target: its colors are close to what is directly behind and around it (low contrast), it sits among neighbors of similar size and shape, its outline touches or continues into nearby lines, and one nearby object overlaps a small part of it (list that object after the target). It is never the center of attention. About ${spec.n} strokes.`,
+    hard: `HARD. Use hidden-picture techniques, like the hidden-object puzzles in children's magazines. Disguise the target as part of the scene: its shape becomes part of something else that belongs there (the branches of a tree, a cloud, a rock, the pattern on a rug or a vase, a fold of fabric, a shadow, a reflection in water). Draw it with exactly the same colors, fill style and line weight as what surrounds it, let neighboring contours flow into its outline, and cover parts of it with 1–3 foreground objects listed after it. It must keep A's recognizable silhouette so B can still find it with care. Fill the picture with ${spec.objs} different things and dense detail of similar size. About ${spec.n} strokes.`,
+  }[level];
+  const styleText = art.prompt
+    ? `Art style: ${art.prompt}. Choose colors that suit this style and write them as "#rrggbb". The page paints your fills in this style and draws your lines with A's hand. Draw the target in this style too, so the whole picture matches. Begin with background fills that cover the whole canvas (sky, ground, wall, water), then add objects back to front.`
+    : `No art style was chosen: make it look like A drew the whole picture. Use only A's palette indices for colors, keep it line art like A's drawing, and use fills sparingly (they are shown as light washes).`;
+  return `You are the illustrator in a drawing hide-and-seek game made for people who may not be good at drawing. Player A drew the attached image (cropped on white). Your job is to EXTEND A's drawing into one complete, charming picture on a 1200×900 canvas, so that A feels they made a finished artwork.
+
+A's drawing: ${label ? `"${label}"` : "not named — infer the subject from the image"}. Redraw it as ONE object in your scene, marked "target": true, inside the box ${box} (the ${where} of the canvas) at roughly that size. Keep it recognizably A's: the same subject, pose, main shapes and characteristic details, starting from A's colors, so A can recognize their own drawing. But make it whole and sensible: clean, complete shapes, natural proportions, colors and line weight that match the rest of the picture, and a pose or orientation that fits where it is (for example sitting on a sofa or swimming in a pond). It must never look broken, fragmented or pasted on. Around it, draw what naturally belongs with it (what it stands on or sits in, its surroundings, related things) and a setting that completes the scene.
+
+A's style fingerprint (imitate it): palette (index: hex, share of ink) ${st.colors.map((c, i) => `${i}: ${c.c} ${Math.round(c.share * 100)}%`).join(", ")}; main line width ${st.mainW}px; ${st.n} strokes; average stroke length ${Math.round(st.avgLen)}px; ${Math.round(st.closed * 100)}% closed shapes; line quality ${{ "穩定": "steady", "略帶抖動": "slightly shaky", "潦草奔放": "loose and scribbly" }[qualityWord(st)]}. Keep the same simplicity and stroke length so the picture looks like A's own work.
+
+${styleText}
+
+Make it a genuinely beautiful painting, not a sticker sheet:
+- Depth: layer it as background (sky or wall with soft bands of color), middle ground and foreground, with things overlapping in front of each other.
+- Light and color: one consistent light source, a harmonious limited palette (3–5 main hues plus their lighter and darker tints), and shadows or darker tints on the side away from the light.
+- Design: a clear focal point that is NOT the target (a striking subject placed away from the box draws the eye there), rhythm and repetition of shapes, varied sizes, and some calm space so the busy parts read well.
+- Coherence: every element belongs to the same setting with consistent scale and perspective. Nothing random, floating or out of place.
+One of a kind: A's subject appears exactly once, as the target. Do NOT draw any other object of the same kind, nor anything with a similar silhouette (if A drew a cat, no other cats, kittens or cat-shaped things anywhere), because B would rule those out at once. Hide the target with camouflage among DIFFERENT kinds of things. The target's colors must come from colors used around it, never a color that appears nowhere else.
+
+Difficulty: ${lv}
+
+Reply with only JSON in this shape:
+{"theme":"<a short title for the finished picture in Traditional Chinese>","objects":[{"label":"<noun in Traditional Chinese>","target":<true only for A's redrawn object>,"fills":[{"c":<color>,"p":[[x,y],...]}],"strokes":[{"c":<color>,"w":<width multiplier 0.5-2>,"p":[[x,y],...]}]}]}
+Rules: ${art.prompt ? 'color is "#rrggbb"' : "color is a palette index"}; integer coordinates inside 0..1200 and 0..900; objects are listed back to front; a fill is a closed polygon of 3–24 points; a stroke has 2–16 points (smoothed into curves, so use more points for round shapes and a sharp turn for corners); ${spec.objs} objects; exactly one object has "target": true; use the whole canvas so the picture feels finished.`;
+}
+function parseScene(data, st) {
+  const col = c => isHex(c) ? c : st.colors[(Math.abs(parseInt(c, 10)) || 0) % st.colors.length].c;
+  const pts = (arr, max) => (Array.isArray(arr) ? arr : []).filter(q => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).slice(0, max).map(q => [clamp(+q[0], -20, W + 20), clamp(+q[1], -20, H + 20)]);
+  const objects = (Array.isArray(data?.objects) ? data.objects : []).slice(0, 60).map(o => ({
+    label: String(o?.label || "物件").slice(0, 12),
+    target: o?.target === true,
+    fills: (Array.isArray(o?.fills) ? o.fills : []).slice(0, 12).map(f => ({ p: pts(f?.p, 40), c: col(f?.c) })).filter(f => f.p.length >= 3),
+    strokes: (Array.isArray(o?.strokes) ? o.strokes : []).slice(0, 30).map(s => ({ p: pts(s?.p, 40), c: col(s?.c), w: clamp(+s?.w || 1, .4, 2.5) * st.mainW })).filter(s => s.p.length >= 2),
+  })).filter(o => o.strokes.length || o.fills.length);
+  if (objects.reduce((n, o) => n + o.strokes.length + o.fills.length, 0) < 6) throw { code: "thin_scene" };
+  return { theme: String(data?.theme || "").slice(0, 24) || "無題", objects };
+}
+
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function clipOutside(stroke, rect) {
+  const runs = []; let run = [];
+  const inside = p => p[0] > rect.x && p[0] < rect.x + rect.w && p[1] > rect.y && p[1] < rect.y + rect.h;
+  for (const p of stroke.p) { if (inside(p)) { if (run.length > 1) runs.push(run); run = []; } else run.push(p); }
+  if (run.length > 1) runs.push(run);
+  if (runs.length === 1 && runs[0].length === stroke.p.length) return [stroke];
+  return runs.map(p => ({ ...stroke, p, raw: p }));
+}
+
+function buildVariant(level, scene, st, r, hide, art) {
+  const spec = LEVEL_SPEC[level];
+  for (const ob of scene.objects) {
+    ob.hs = ob.strokes.map(s => ({ c: s.c, w: s.w, p: humanize(s.p, st, r), raw: resample(s.p, 3) }));
+    ob.ff = ob.fills || [];
+    ob.bbox = bboxOf([...ob.hs, ...ob.ff]);
+  }
+  const tIdx = scene.objects.findIndex(ob => ob.target && ob.bbox && ob.bbox.x1 - ob.bbox.x0 >= 20 && ob.bbox.y1 - ob.bbox.y0 >= 20 && ob.bbox.x1 - ob.bbox.x0 <= 700 && ob.bbox.y1 - ob.bbox.y0 <= 600);
+  if (tIdx < 0 && spec.clip != null) {
+    const rect = { x: hide.x - spec.clip, y: hide.y - spec.clip, w: hide.w + spec.clip * 2, h: hide.h + spec.clip * 2 };
+    for (const ob of scene.objects) ob.hs = ob.hs.flatMap(s => clipOutside(s, rect));
+  }
+  const cv = canvasEl(W, H), c = cv.getContext("2d");
+  c.fillStyle = art.paper || "#fff"; c.fillRect(0, 0, W, H);
+  const alpha = art.id === "none" ? spec.alpha : 1;
+  let layer = null, o = null, box = null, slot = scene.objects.length;
+  if (tIdx < 0) {
+    o = paintHidden(hide.rend, art, level, nearbyPalette(scene.objects, hide), r);
+    box = { x: hide.x, y: hide.y };
+    if (level !== "easy") { // the first nearby object lower on the page goes in front of it, as it would in a real scene
+      const hb = { x: hide.x, y: hide.y, w: o.w, h: o.h };
+      const k = scene.objects.findIndex(ob => ob.bbox && !BACKDROP.has(ob.label) && ob.bbox.y1 > hb.y + hb.h * .8 && ob.bbox.y1 - ob.bbox.y0 < hb.h * 2 &&
+        overlap({ x: ob.bbox.x0, y: ob.bbox.y0, w: ob.bbox.x1 - ob.bbox.x0, h: ob.bbox.y1 - ob.bbox.y0 }, hb));
+      if (k >= 0) slot = k;
+    }
+  }
+  scene.objects.forEach((ob, i) => {
+    if (i === slot) c.drawImage(o.canvas, box.x, box.y);
+    let ctx = c;
+    if (i === tIdx) { layer = canvasEl(W, H); ctx = layer.getContext("2d"); }
+    for (const f of ob.ff) paintFill(ctx, f, art.fill, r);
+    for (const s of ob.hs) paintLine(ctx, s, art.line, alpha);
+    if (i === tIdx) c.drawImage(layer, 0, 0);
+  });
+  if (tIdx < 0 && slot === scene.objects.length) c.drawImage(o.canvas, box.x, box.y); // the cleaned, gently reshaped version of A's drawing
+  if (layer) {
+    // the answer is exactly the pixels of Claude's redrawn object
+    const bb = scene.objects[tIdx].bbox, x0 = Math.max(0, Math.floor(bb.x0 - 20)), y0 = Math.max(0, Math.floor(bb.y0 - 20));
+    const x1 = Math.min(W, Math.ceil(bb.x1 + 20)), y1 = Math.min(H, Math.ceil(bb.y1 + 20));
+    const d = layer.getContext("2d").getImageData(x0, y0, x1 - x0, y1 - y0).data, lw = x1 - x0;
+    let ax0 = Infinity, ay0 = Infinity, ax1 = -1, ay1 = -1;
+    for (let j = 0; j < y1 - y0; j++) for (let i = 0; i < lw; i++) if (d[(j * lw + i) * 4 + 3] > 40) { ax0 = Math.min(ax0, i); ax1 = Math.max(ax1, i); ay0 = Math.min(ay0, j); ay1 = Math.max(ay1, j); }
+    if (ax1 >= 0) {
+      const w = ax1 - ax0 + 1, h = ay1 - ay0 + 1, mask = new Uint8Array(w * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) mask[j * w + i] = d[((j + ay0) * lw + i + ax0) * 4 + 3];
+      o = { w, h, mask, changes: [`AI 依你的畫重畫成「${scene.objects[tIdx].label}」，融入整張畫`] };
+      box = { x: x0 + ax0, y: y0 + ay0 };
+    }
+  }
+  if (!o) { // Claude marked a target but it painted nothing: fall back to A's lines on top
+    o = paintHidden(hide.rend, art, level, nearbyPalette(scene.objects, hide), r);
+    box = { x: hide.x, y: hide.y };
+    c.drawImage(o.canvas, box.x, box.y);
+  }
+  finishPass(c, art, r);
+  const things = scene.objects.filter(ob => ob.hs.length && !BACKDROP.has(ob.label)).length;
+  return { canvas: cv, hide: { x: box.x, y: box.y, w: o.w, h: o.h }, cell: hide.cell, rend: o, things, theme: scene.theme,
+    objects: scene.objects.filter((_, i) => i !== tIdx).map(ob => ({ label: ob.label, bbox: ob.bbox })), artName: art.id === "none" ? "" : art.name };
+}
+
+/* ---------- generation flow (per player slot; several slots can generate at once) ---------- */
+let tick = 0;
+const slotKey = G => G.drawingVersion + "|" + withSlot(G, artKey) + "|" + SET.engine + "|" + (G.what || "");
+const slotReady = G => G.variants.length === LEVELS.length && G.variants.every(v => v?.status === "ready");
+const slotWorking = G => G.variants.some(v => v?.status === "working");
+function refreshSlot(G, i) {
+  if (S.stage === "pick" && G === S.cur && i != null) renderCard(i);
+  if (S.stage === "wait") renderWait();
+}
+async function startGeneration(G = S.cur, force = false) {
+  if (!force && G.variants.length && G.genFor === slotKey(G) && G.variants.every(Boolean) && !G.variants.some(v => v.status === "failed")) return;
+  const orig = withSlot(G, cropDrawing); if (!orig) return;
+  G.orig = orig; G.style = withSlot(G, () => analyze(G.strokes));
+  G.variants = LEVELS.map(() => null); G.genFor = slotKey(G); G.chosen = null;
+  G.genArt = withSlot(G, currentArt);
+  const spots = withSlot(G, () => pickHideSpots(LEVELS.length, Math.random, [], LEVELS.map(L => renderHidden(G.genArt, L.id))));
+  if (!tick) tick = setInterval(() => {
+    if (S.stage === "pick") S.variants.forEach((v, i) => { if (v?.status === "working") renderCard(i); });
+    if (S.stage === "wait") renderWait();
+  }, 1000);
+  if (wantLocal() && (!LOCAL.ok || Date.now() - LOCAL.checkedAt > 20000)) await LOCAL.probe();
+  if (wantLocal() && LOCAL.ok) return generateLocal(G, LEVELS.map((_, i) => i), spots);
+  const note = wantLocal() && SET.engine === "local" ? "本地模型連不上，改用備案。" : "";
+  LEVELS.forEach((_, i) => generateOne(i, spots[i], G, note));
+}
+function regenerate(i, G = S.cur) {
+  if (wantLocal() && LOCAL.ok) return generateLocal(G, [i]);
+  generateOne(i, null, G);
+}
+function artKey() { const a = currentArt(); return a.id + ":" + (a.prompt || ""); }
+async function generateLocal(G, idxs, spots) {
+  const ctl = new AbortController(), started = Date.now();
+  idxs.forEach(i => { G.variants[i] = { level: LEVELS[i].id, status: "working", ctl, started, usingLocal: true, note: "", cell: null }; refreshSlot(G, i); });
+  let data = null, err = null;
+  try { data = await LOCAL.hide(G, ctl.signal); } catch (e) { err = e; }
+  for (const i of idxs) {
+    const v = G.variants[i]; if (!v || v.ctl !== ctl) continue;
+    const c = data?.candidates.find(c => c.difficulty === LEVELS[i].id);
+    if (c) {
+      try { Object.assign(v, await localVariant(c, data), { status: "ready" }); refreshSlot(G, i); continue; } catch (e) { err = e; }
+    }
+    const why = err?.code === "cancelled" ? "已改用備案。" : err?.code === "local_offline" ? "本地模型連不上，改用備案。" : `本地模型出錯（${String(err?.message || "沒有這個難度").slice(0, 60)}），改用備案。`;
+    if (err?.code === "local_offline") { LOCAL.ok = false; renderLocalStatus(); updatePill(); }
+    generateOne(i, spots?.[i] || null, G, why);
+  }
+}
+async function generateOne(i, spot, G = S.cur, note = "") {
+  const L = LEVELS[i], ctl = new AbortController(), art = G.genArt;
+  if (!spot) spot = withSlot(G, () => { const used = G.variants.filter((x, k) => x && k !== i).map(x => x.cell); return pickHideSpots(1, Math.random, used, [renderHidden(art, L.id)])[0]; });
+  const v = { level: L.id, status: "working", ctl, started: Date.now(), note, cell: spot.cell };
+  G.variants[i] = v; refreshSlot(G, i);
+  const r = mulberry32((Math.random() * 2 ** 31) | 0);
+  await AI.ready;
+  let scene = null;
+  if (AI.available() && SET.engine !== "builtin") {
+    v.usingAI = true; refreshSlot(G, i);
+    try {
+      const prompt = withSlot(G, () => scenePrompt(L.id, G.style, spot, art));
+      const blob = await withSlot(G, drawingBlob);
+      const data = await askClaude(prompt, [blob], { signal: ctl.signal, tier: "complex", json: true, maxTokens: 20000 });
+      scene = withSlot(G, () => parseScene(data, G.style)); v.source = "Claude 構圖";
+    } catch (e) {
+      aiGaveUp(e);
+      v.note = (note ? note + " " : "") + (e?.code === "cancelled" ? "已改用本機塗鴉庫。" : e?.code === "rate_limited" ? "Claude 使用量暫時用完，改用本機塗鴉庫。" : "Claude 這次沒有給出可用的構圖，改用本機塗鴉庫。");
+    }
+  }
+  if (G.variants[i] !== v) return;
+  try {
+    if (!scene) { scene = withSlot(G, () => localScene(L.id, G.style, r, spot, art)); v.source = "本機塗鴉庫"; }
+    Object.assign(v, withSlot(G, () => buildVariant(L.id, scene, G.style, r, spot, art)), { status: "ready" });
+  } catch (e) { console.error(e); v.status = "failed"; v.note = "這張沒畫成功，請重新生成。"; }
+  refreshSlot(G, i);
+}
+
+function placeRing(box, cls, pad = 14) {
+  const d = el("div", { class: "ring " + cls });
+  const x = box.x - pad, y = box.y - pad, w = box.w + pad * 2, h = box.h + pad * 2;
+  Object.assign(d.style, { left: x / W * 100 + "%", top: y / H * 100 + "%", width: w / W * 100 + "%", height: h / H * 100 + "%" });
+  return d;
+}
+function renderCard(i) {
+  const v = S.variants[i], L = LEVELS[i], wrap = $("#cards");
+  let card = wrap.children[i];
+  if (!card) { card = el("article", { class: "card" }); wrap.append(card); }
+  card.classList.toggle("sel", S.chosen === v && !!v);
+  const meter = el("span", { class: "meter", "aria-label": `難度 ${L.dots}/3` }); for (let k = 0; k < 3; k++) meter.append(el("i", { class: k < L.dots ? "f" : "" }));
+  const head = el("div", { class: "card-head" }, el("div", { class: "row" }, el("h3", { text: L.name }), meter), v?.source ? el("span", { class: "tag", text: v.source + (v.artName ? " · " + v.artName : "") }) : null);
+  const shot = el("div", { class: "shot" });
+  const body = [head, shot];
+  if (!v || v.status === "working") {
+    const secs = v ? Math.round((Date.now() - v.started) / 1000) : 0;
+    shot.append(el("div", { class: "wait" }, el("div", {}, el("span", { class: "scrib", text: v?.usingLocal || v?.usingAI ? "AI 作畫中…" : "準備中…" }), el("span", { class: "mono", text: `${secs}s` }))));
+    if (v?.usingAI || v?.usingLocal) body.push(el("div", { class: "row" }, el("button", { class: "btn small", text: "等太久？改用快速模式", onclick: () => v.ctl.abort() })));
+  } else if (v.status === "failed") {
+    shot.append(el("div", { class: "wait" }, el("div", {}, el("span", { class: "scrib", text: "這張沒畫成功" }), el("span", { text: v.note || "" }))));
+    body.push(el("div", { class: "row" }, el("button", { class: "btn small", text: "重新生成", onclick: () => regenerate(i) })));
+  } else {
+    const c = canvasEl(W, H); c.getContext("2d").drawImage(v.canvas, 0, 0); shot.append(c);
+    if (v.show) shot.append(placeRing(v.hide, ""));
+    body.push(el("p", { class: "theme", text: v.theme }));
+    const info = v.info || `畫面上有 ${v.things} 樣東西。你的畫：${v.rend.changes.length ? v.rend.changes.join("、") : "原封不動"}。`;
+    body.push(el("p", { class: "note", text: info + (v.note ? " " + v.note : "") }));
+    body.push(el("div", { class: "row" },
+      el("button", { class: "btn small", "aria-pressed": String(!!v.show), onclick: () => { v.show = !v.show; renderCard(i); } }, ic(v.show ? "eyeoff" : "eye"), v.show ? "藏起答案" : "偷看答案"),
+      el("button", { class: "btn small", onclick: () => regenerate(i) }, ic("refresh"), "換一張"),
+      el("button", { class: "btn small primary", onclick: () => { S.chosen = v; S.variants.forEach(x => x && (x.show = false)); next(); } }, ic("check"), "就選這張"),
+    ));
+  }
+  card.replaceChildren(...body);
+}
+
+/* ---------- B seeks ---------- */
+const scene = $("#scene"), sctx = scene.getContext("2d"), lasso = $("#lasso"), lctx = lasso.getContext("2d");
+const PRESETS = [
+  { id: "lr", q: "它在畫面的左邊還是右邊？" }, { id: "ud", q: "它在上半部還是下半部？" },
+  { id: "size", q: "它大概有多大？" }, { id: "color", q: "它主要是什麼顏色？" },
+  { id: "near", q: "它旁邊有什麼？" }, { id: "strokes", q: "A 原本畫了幾筆？" },
+  { id: "busy", q: "它附近的東西多嗎？" },
+];
+function startSeek() {
+  const v = S.chosen;
+  S.b = { qLeft: 5, tries: 3, wrong: 0, asked: new Set(), log: [], poly: null, done: false, zoom: 1, pan: false };
+  sctx.drawImage(v.canvas, 0, 0);
+  lctx.clearRect(0, 0, W, H);
+  [...$("#stagebox").querySelectorAll(".ring")].forEach(n => n.remove());
+  $("#result").hidden = true; $("#toast").hidden = true; $("#confirmBox").hidden = true; $("#askBox").hidden = false;
+  $("#seekHelp").hidden = false; $("#log").replaceChildren();
+  $("#seekWho").textContent = nameOf(S.guesser);
+  $("#seekTitle").textContent = `找出${nameOf(S.cur.idx)}的畫 · ${LEVELS.find(l => l.id === v.level).name}`;
+  setZoom(1);
+  renderSeekPanel();
+  setStage("seek");
+}
+function renderSeekPanel() {
+  const b = S.b, dots = (n, tot) => { const f = []; for (let i = 0; i < tot; i++) f.push(el("i", { class: i < n ? "f" : "" })); return f; };
+  $("#triesDots").replaceChildren(...dots(b.tries, 3));
+  $("#qDots").replaceChildren(...dots(b.qLeft, 5));
+  const qc = $("#qchips"); qc.replaceChildren();
+  for (const p of PRESETS) qc.append(el("button", { class: "btn small", text: p.q, disabled: "", onclick: () => ask(p.q, p.id) }));
+  [...qc.children].forEach((btn, i) => { btn.disabled = b.done || b.qLeft <= 0 || b.asked.has(PRESETS[i].id); });
+  $("#askBtn").disabled = $("#askInput").disabled = b.done || b.qLeft <= 0;
+}
+const regionName = (cx, cy) => {
+  const col = cx < W / 3 ? "左" : cx > W * 2 / 3 ? "右" : "中", row = cy < H / 3 ? "上" : cy > H * 2 / 3 ? "下" : "中";
+  return col === "中" && row === "中" ? "正中央" : row === "中" ? `${col === "左" ? "左" : "右"}側中段` : col === "中" ? `${row === "上" ? "上方" : "下方"}中間` : `${col}${row}角`;
+};
+function dirWord(dx, dy) { const a = Math.atan2(dy, dx) * 180 / Math.PI; const names = ["右邊", "右下方", "下方", "左下方", "左邊", "左上方", "上方", "右上方"]; return names[((Math.round(a / 45) % 8) + 8) % 8]; }
+function nearby(v) {
+  const hc = [v.hide.x + v.hide.w / 2, v.hide.y + v.hide.h / 2], seen = new Set();
+  return v.objects.filter(o => o.label !== "筆觸" && o.bbox).map(o => {
+    const oc = [(o.bbox.x0 + o.bbox.x1) / 2, (o.bbox.y0 + o.bbox.y1) / 2];
+    return { label: o.label, d: dist(oc, hc), dir: dirWord(oc[0] - hc[0], oc[1] - hc[1]) };
+  }).filter(o => o.d < 320).sort((a, b) => a.d - b.d).filter(o => !seen.has(o.label) && seen.add(o.label)).slice(0, 4);
+}
+function localAnswer(id, v) {
+  const cx = v.hide.x + v.hide.w / 2, cy = v.hide.y + v.hide.h / 2;
+  if (id === "lr") return cx < W * .4 ? "在左半邊。" : cx > W * .6 ? "在右半邊。" : `在中間附近，稍微偏${cx < W / 2 ? "左" : "右"}。`;
+  if (id === "ud") return cy < H * .4 ? "在上半部。" : cy > H * .6 ? "在下半部。" : `在中間的高度，稍微偏${cy < H / 2 ? "上" : "下"}。`;
+  if (id === "size") { const f = v.hide.w / W; return f < .1 ? "很小，不到整張畫寬度的一成。" : `寬度大約是整張畫的${"零一二三四五六七八九十"[Math.min(10, Math.round(f * 10))]}成。`; }
+  if (id === "color") { const cs = S.style.colors.filter(c => c.share > .12).map(c => COLOR_NAME[c.c] || "其他顏色"); return cs.length > 1 ? `主要是${cs[0]}，也有${cs.slice(1, 3).join("和")}。` : `幾乎都是${cs[0] || "墨黑"}。`; }
+  if (id === "near") { const n = nearby(v); return n.length ? "它的" + n.slice(0, 2).map(o => `${o.dir}有${o.label}`).join("，") + "。" : "它附近比較空，沒什麼東西。"; }
+  if (id === "strokes") return `A 原本畫了 ${S.style.n} 筆。`;
+  if (id === "busy") { const n = v.objects.filter(o => o.bbox && !BACKDROP.has(o.label) && dist([(o.bbox.x0 + o.bbox.x1) / 2, (o.bbox.y0 + o.bbox.y1) / 2], [cx, cy]) < 260).length; return n >= 5 ? "很多，它擠在一堆東西中間。" : n >= 2 ? "有幾樣東西在它旁邊。" : "不多，它旁邊滿空的。"; }
+  return "";
+}
+function qaPrompt(v, question) {
+  const label = (S.what || "").trim(), cx = v.hide.x + v.hide.w / 2, cy = v.hide.y + v.hide.h / 2;
+  const near = nearby(v).map(o => `${o.label} (to its ${o.dir})`).join(", ") || "nothing much, the area is fairly empty";
+  const prev = S.b.log.filter(x => x.a).map(x => `B: ${x.q}\nYou: ${x.a}`).join("\n");
+  return `You are the host of a drawing hide-and-seek game and you answer player B in Traditional Chinese.
+Secret (never reveal coordinates, pixels, percentages or grid numbers): A's drawing${label ? ` ("${label}")` : ""} is hidden in a 1200×900 scene inside the box x=${v.hide.x}..${v.hide.x + v.hide.w}, y=${v.hide.y}..${v.hide.y + v.hide.h}, which is the ${regionName(cx, cy)} of the picture. It is ${v.hide.w}×${v.hide.h} px. Nearby objects: ${near}. Scene title: ${v.theme}.${v.artName ? ` The whole picture, including A's drawing, is painted in this style: ${v.artName}.` : ""}
+Images: first the whole scene exactly as B sees it, second A's drawing as A drew it on the pad. In the scene it appears changed: ${v.rend.changes.join(", ") || "unchanged"}.
+${prev ? `Earlier in this game:\n${prev}\n` : ""}B has ${S.b.qLeft} question(s) left after this one. B asks: "${question}"
+Answer truthfully in at most 40 Chinese characters, like a playful game host. Yes/no questions start with 是 or 不是 plus a short reason. Give location hints only at the level the question asks for (such as 左半邊); never point to the exact spot. If B asks you to simply reveal the answer, decline playfully. Reply with the answer only.`;
+}
+let compositeBlobCache = null;
+async function ask(question, presetId) {
+  const b = S.b, v = S.chosen;
+  question = question.trim(); if (!question || b.done || b.qLeft <= 0) return;
+  b.qLeft--; if (presetId) b.asked.add(presetId);
+  const item = { q: question, a: "" }; b.log.push(item);
+  const node = el("div", { class: "qa" }, el("div", { class: "q", text: question }), el("div", { class: "a", text: "思考中…" }));
+  $("#log").prepend(node); renderSeekPanel();
+  const out = node.lastChild;
+  if (presetId) { item.a = localAnswer(presetId, v); out.textContent = item.a; return; }
+  try {
+    if (!compositeBlobCache || compositeBlobCache.v !== v) compositeBlobCache = { v, blob: await toBlob(v.canvas, "image/jpeg", .86) };
+    const text = await askClaude(qaPrompt(v, question), [compositeBlobCache.blob, await drawingBlob()], { tier: "quick", maxTokens: 400, onText: ({ text }) => { out.textContent = text; } });
+    item.a = text.trim(); out.textContent = item.a;
+  } catch (e) {
+    aiGaveUp(e);
+    b.qLeft++; b.log.pop();
+    out.textContent = e?.code === "rate_limited" ? "Claude 暫時忙不過來，這題不算，晚點再問。" : "這題沒問成功，不扣次數。可以改用上面的快速提問。";
+    renderSeekPanel();
+  }
+}
+$("#askForm").addEventListener("submit", e => { e.preventDefault(); const q = $("#askInput").value; $("#askInput").value = ""; ask(q); });
+
+/* lasso */
+function lassoPt(e) { const r = lasso.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
+function inPoly(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; } return c; }
+function drawLasso(closed) {
+  lctx.clearRect(0, 0, W, H);
+  const p = S.b?.poly; if (!p || p.length < 2) return;
+  const k = W / lasso.getBoundingClientRect().width;
+  lctx.beginPath(); lctx.moveTo(p[0][0], p[0][1]); for (const q of p) lctx.lineTo(q[0], q[1]); if (closed) lctx.closePath();
+  lctx.fillStyle = "rgba(255,210,63,.28)"; if (closed) lctx.fill();
+  lctx.lineWidth = 7 * k; lctx.strokeStyle = "rgba(255,210,63,.95)"; lctx.lineJoin = lctx.lineCap = "round"; lctx.stroke();
+  lctx.setLineDash([8 * k, 6 * k]); lctx.lineWidth = 2 * k; lctx.strokeStyle = "#22252C"; lctx.stroke(); lctx.setLineDash([]);
+}
+let lassoing = false;
+lasso.addEventListener("pointerdown", e => { if (!S.b || S.b.done || S.b.pan) return; lasso.setPointerCapture(e.pointerId); lassoing = true; S.b.poly = [lassoPt(e)]; $("#confirmBox").hidden = true; drawLasso(); });
+lasso.addEventListener("pointermove", e => { if (!lassoing) return; const q = lassoPt(e), l = S.b.poly[S.b.poly.length - 1]; if (dist(q, l) > 3) { S.b.poly.push(q); drawLasso(); } });
+const endLasso = () => {
+  if (!lassoing) return; lassoing = false;
+  const p = S.b.poly;
+  if (!p || p.length < 6 || polyArea(p) < 500) { S.b.poly = null; drawLasso(); toast("圈大一點，把整個畫圍起來。"); return; }
+  drawLasso(true); $("#confirmBox").hidden = false; $("#toast").hidden = true;
+};
+lasso.addEventListener("pointerup", endLasso); lasso.addEventListener("pointercancel", endLasso);
+$("#redoLasso").onclick = () => { S.b.poly = null; drawLasso(); $("#confirmBox").hidden = true; };
+$("#confirmLasso").onclick = () => judge();
+
+function toast(msg, kind = "") { const t = $("#toast"); t.textContent = msg; t.className = "toast " + kind; t.hidden = false; }
+function judge() {
+  const b = S.b, v = S.chosen, p = b.poly, o = v.rend; if (!p || b.done) return;
+  let tot = 0, hit = 0;
+  for (let j = 0; j < o.h; j += 2) for (let i = 0; i < o.w; i += 2) if (o.mask[j * o.w + i] > 40) { tot++; if (inPoly(v.hide.x + i, v.hide.y + j, p)) hit++; }
+  const cover = tot ? hit / tot : 0, area = polyArea(p), limit = Math.max(o.w * o.h * (v.areaK || 3), 9000);
+  $("#confirmBox").hidden = true;
+  if (cover >= .6 && area <= limit) return finish(true);
+  b.tries--; b.wrong++;
+  const cen = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
+  let msg;
+  if (cover >= .6) msg = "有圈到，但範圍太大了。請圈得剛好一點。";
+  else if (cover > .15) msg = "只圈到一部分，再把整個圈起來。";
+  else msg = dist(cen, [v.hide.x + o.w / 2, v.hide.y + o.h / 2]) < 260 ? "不是這裡，不過很接近了。" : "不是這裡。";
+  renderSeekPanel();
+  if (b.tries <= 0) return finish(false, msg);
+  toast(`${msg} 還有 ${b.tries} 次機會。`, "bad");
+  setTimeout(() => { if (S.b === b && !lassoing && $("#confirmBox").hidden) { b.poly = null; drawLasso(); } }, 1400);
+}
+/* ---------- scoring + leaderboard ---------- */
+const MULT = Object.fromEntries(LEVELS.map(l => [l.id, l.mult]));
+/* guesser: fewer tries → more points. setter: the more the guesser had to ask / miss, the more points */
+function scoreRound(level, win, used, wrong) {
+  const m = MULT[level] || 1;
+  const guesser = win ? Math.max(100, Math.round(m * (1000 - used * 100 - wrong * 200))) : 0;
+  const effort = used + wrong * 2 + (win ? 0 : 3);
+  return { guesser, setter: Math.round(m * 80 * effort), effort };
+}
+let BOARD = store.get("hh-board-v1", null);
+if (!BOARD || typeof BOARD !== "object" || !BOARD.players) BOARD = { players: {}, games: [] };
+function recordRound(r) {
+  const P = n => (BOARD.players[n] ||= { set: 0, guess: 0, made: 0, played: 0, found: 0 });
+  const a = P(r.setter), b = P(r.guesser);
+  a.set += r.setterScore; a.made++;
+  b.guess += r.guesserScore; b.played++; if (r.win) b.found++;
+  BOARD.games.unshift({ t: Date.now(), ...r });
+  BOARD.games = BOARD.games.slice(0, 30);
+  store.set("hh-board-v1", BOARD);
+  if (LOCAL.ok) fetch(LOCAL.base() + "/api/board/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(r) }).catch(() => {});
+}
+let BOARD_SRC = "local";
+async function loadServerBoard() {
+  if (!LOCAL.ok) { BOARD_SRC = "local"; return renderBoard(); }
+  try { const r = await fetch(LOCAL.base() + "/api/board", { signal: timeoutSignal(4000) }); const B = await r.json(); if (B?.players) { BOARD_SRC = "server"; renderBoard(B); return; } } catch (e) {}
+  BOARD_SRC = "local"; renderBoard();
+}
+function renderBoard(B = BOARD_SRC === "local" ? BOARD : null) {
+  if (!B) return loadServerBoard();
+  $("#boardScope").textContent = BOARD_SRC === "server" ? "本地伺服器（所有連進來的裝置）" : "這台裝置";
+  const rows = Object.entries(B.players).map(([n, p]) => ({ n, ...p, total: p.set + p.guess })).sort((a, b) => b.total - a.total);
+  const tb = $("#boardTable");
+  const head = el("tr", {}, el("th", { text: "名次" }), el("th", { text: "玩家" }), el("th", { class: "num", text: "總分" }), el("th", { class: "num", text: "出題分" }), el("th", { class: "num", text: "猜題分" }), el("th", { class: "num", text: "找到／找過" }));
+  tb.replaceChildren(head, ...(rows.length ? rows.map((p, i) => el("tr", { class: i === 0 ? "top" : "" },
+    el("td", { text: String(i + 1) }), el("td", { text: p.n }), el("td", { class: "num", text: String(p.total) }),
+    el("td", { class: "num", text: `${p.set}（${p.made} 題）` }), el("td", { class: "num", text: String(p.guess) }), el("td", { class: "num", text: `${p.found}／${p.played}` })))
+    : [el("tr", {}, el("td", { colspan: "6", class: "muted", text: "還沒有紀錄，玩一局就會出現。" }))]));
+  const rc = $("#boardRecent"), lv = id => LEVELS.find(l => l.id === id)?.name || id;
+  rc.replaceChildren(el("tr", {}, el("th", { text: "出題" }), el("th", { text: "找畫" }), el("th", { text: "難度" }), el("th", { text: "結果" }), el("th", { class: "num", text: "出題分" }), el("th", { class: "num", text: "猜題分" })),
+    ...(B.games.length ? B.games.slice(0, 10).map(g => el("tr", {}, el("td", { text: g.setter }), el("td", { text: g.guesser }), el("td", { text: lv(g.level) }),
+      el("td", { text: g.win ? `找到（問 ${g.used}、圈錯 ${g.wrong}）` : "沒找到" }), el("td", { class: "num", text: String(g.setterScore) }), el("td", { class: "num", text: String(g.guesserScore) })))
+      : [el("tr", {}, el("td", { colspan: "6", class: "muted", text: "—" }))]));
+  const clr = $("#boardClear"); clr.textContent = "清空排行榜"; clr.dataset.arm = "";
+}
+
+function finish(win, lastMsg) {
+  const b = S.b, v = S.chosen, L = LEVELS.find(l => l.id === v.level);
+  b.done = true; renderSeekPanel();
+  const box = $("#stagebox");
+  box.append(placeRing(v.hide, "pulse"));
+  const used = 5 - b.qLeft, sc = scoreRound(v.level, win, used, b.wrong);
+  const setterName = nameOf(S.cur.idx), guesserName = nameOf(S.guesser);
+  const round = { setter: setterName, guesser: guesserName, level: v.level, win, used, wrong: b.wrong, setterScore: sc.setter, guesserScore: sc.guesser, setterIdx: S.cur.idx, guesserIdx: S.guesser };
+  if (S.mode === "net") { NET.pendingResult = round; netPoll(); }
+  else recordRound(round);
+  if (S.mode === "battle") S.battle.push(round);
+  $("#askBox").hidden = true; $("#seekHelp").hidden = true; $("#toast").hidden = true;
+  const nx = S.plan[S.planAt + 1];
+  const buttons = nx ? [el("button", { class: "btn primary", text: stepLabel(nx), onclick: () => next() })] : endButtons();
+  buttons.push(el("button", { class: "btn", text: "排行榜", onclick: () => openBoard() }));
+  const res = $("#result"); res.hidden = false;
+  if (win) confetti();
+  res.replaceChildren(el("div", { class: "result" },
+    el("h3", {}, ic(win ? "sparkle" : "rain"), win ? "找到了！" : "沒找到…"),
+    el("p", { class: "muted", text: win ? `紅圈就是${setterName}畫的東西。` : `${lastMsg || ""} 紅圈才是${setterName}畫的東西。` }),
+    el("div", { class: "split" },
+      el("div", { class: "box" }, el("span", { class: "label", text: `${guesserName}・猜題分` }), countUp(el("b"), sc.guesser), el("span", { class: "note", text: win ? `問了 ${used} 題、圈錯 ${b.wrong} 次` : "沒找到不得分" })),
+      el("div", { class: "box" }, el("span", { class: "label", text: `${setterName}・出題分` }), countUp(el("b"), sc.setter), el("span", { class: "note", text: `對方花了 ${sc.effort} 點力氣 · ${L.name} ×${L.mult}` }))),
+    el("div", { class: "row" }, ...buttons),
+  ));
+}
+function setZoom(z) {
+  S.b && (S.b.zoom = z);
+  $("#stagebox").style.width = z * 100 + "%";
+  $("#zoomBtn").replaceChildren(ic(z > 1 ? "zoomout" : "zoomin"), z > 1 ? "縮回" : "放大");
+  $("#zoomBtn").setAttribute("aria-pressed", String(z > 1));
+  $("#panBtn").hidden = z === 1;
+  if (z === 1 && S.b) setPan(false);
+  if (S.b?.poly) drawLasso(!$("#confirmBox").hidden);
+}
+function setPan(on) { if (!S.b) return; S.b.pan = on; $("#viewport").classList.toggle("pan", on); $("#panBtn").setAttribute("aria-pressed", String(on)); $("#panBtn").textContent = on ? "改回圈選" : "移動畫面"; }
+$("#zoomBtn").onclick = () => setZoom(S.b?.zoom > 1 ? 1 : 2);
+$("#panBtn").onclick = () => setPan(!S.b.pan);
+
+/* ---------- game plans: single (A draws, B seeks) and battle (both draw, both seek) ---------- */
+const guesserOf = i => 1 - i;
+const fx = v => typeof v === "function" ? v() : v;
+function planSingle(s) {
+  const g = guesserOf(s), n = nameOf;
+  return [
+    { t: "draw", p: s },
+    { t: "wait", ps: [s] },
+    { t: "handoff", p: s, title: () => `交給${n(s)}挑畫`, text: () => `${n(g)}先別看螢幕。${n(s)}從三張裡挑一張最滿意的。`, btn: () => `我是${n(s)}，開始挑` },
+    { t: "pick", p: s },
+    { t: "handoff", p: g, title: () => `把裝置交給${n(g)}`, text: () => `${n(s)}請不要在旁邊提示。${n(g)}準備好就按下面的按鈕，${n(s)}的畫就藏在等一下出現的圖裡。`, btn: () => `我是${n(g)}，開始找`, back: 3, backText: () => `${n(s)}還想換一張` },
+    { t: "seek", setter: s, guesser: g },
+  ];
+}
+function planBattle() {
+  const n = nameOf;
+  return [
+    { t: "draw", p: 0 },
+    { t: "handoff", p: 1, title: () => `換${n(1)}畫`, text: () => `${n(0)}的畫已經送去藏了。${n(0)}別偷看，把裝置交給${n(1)}。`, btn: () => `我是${n(1)}，開始畫` },
+    { t: "draw", p: 1 },
+    { t: "wait", ps: [0, 1] },
+    { t: "handoff", p: 0, title: () => `${n(0)}先挑畫`, text: () => `${n(1)}先轉過去。${n(0)}挑一張要考${n(1)}的畫。`, btn: () => `我是${n(0)}，開始挑` },
+    { t: "pick", p: 0 },
+    { t: "handoff", p: 1, title: () => `換${n(1)}挑畫`, text: () => `${n(0)}轉過去。${n(1)}挑一張要考${n(0)}的畫。`, btn: () => `我是${n(1)}，開始挑` },
+    { t: "pick", p: 1 },
+    { t: "handoff", p: 1, title: () => `第一回合：${n(1)}找${n(0)}的畫`, text: () => `${n(0)}不要提示。找完換${n(0)}找${n(1)}的畫，最後比總分。`, btn: () => `我是${n(1)}，開始找` },
+    { t: "seek", setter: 0, guesser: 1 },
+    { t: "handoff", p: 0, title: () => `第二回合：${n(0)}找${n(1)}的畫`, text: () => `${n(1)}不要提示。`, btn: () => `我是${n(0)}，開始找` },
+    { t: "seek", setter: 1, guesser: 0 },
+    { t: "summary" },
+  ];
+}
+function planNet(me) {
+  const o = 1 - me;
+  return [{ t: "draw", p: me }, { t: "wait", ps: [me] }, { t: "pick", p: me }, { t: "netwait" }, { t: "seek", setter: o, guesser: me }, { t: "netsum" }];
+}
+function stepLabel(st) { return st.t === "summary" || st.t === "netsum" ? "看對戰結果" : st.t === "handoff" ? "下一步：" + fx(st.title) : "下一步"; }
+function runStep() {
+  const st = S.plan[S.planAt];
+  if (st.t === "draw") { S.cur = S.slots[st.p]; syncDrawUI(); setStage("draw"); }
+  else if (st.t === "wait") { if (st.ps.every(i => slotReady(S.slots[i]))) return next(); setStage("wait"); }
+  else if (st.t === "handoff") showHandoff(st);
+  else if (st.t === "pick") { S.cur = S.slots[st.p]; setStage("pick"); }
+  else if (st.t === "seek") {
+    S.cur = S.slots[st.setter]; S.guesser = st.guesser;
+    $("#seekHelp").textContent = `把${nameOf(st.setter)}畫的東西圈出來！圈太大不算。`;
+    startSeek();
+  }
+  else if (st.t === "summary") showSummary();
+  else if (st.t === "netwait") { $("#handoffSheet").dataset.key = ""; showNetWait(); netUpload(); }
+  else if (st.t === "netsum") { $("#handoffSheet").dataset.key = ""; showNetSum(); }
+}
+function next() { S.planAt = Math.min(S.planAt + 1, S.plan.length - 1); runStep(); }
+function goTo(i) { S.planAt = i; runStep(); }
+function newGame(mode, setter = 0, keepFirst = false) {
+  if (mode !== "net" && NET.pid) netLeave();
+  S.mode = mode; S.setter = setter; S.battle = [];
+  S.slots.forEach(G => { if (keepFirst && G.idx === setter && mode === "single") return; if (keepFirst && G.idx === (mode === "net" ? NET.slot : 0) && mode !== "single") return; G.variants.forEach(v => v?.ctl?.abort()); Object.assign(G, newSlot(G.idx), { drawingVersion: G.drawingVersion + 1 }); });
+  S.plan = mode === "battle" ? planBattle() : mode === "net" ? planNet(NET.slot) : planSingle(setter);
+  S.planAt = 0; syncModeUI(); runStep();
+}
+function showHandoff(st) {
+  const kids = [el("span", { class: "big-arrow" }, ic("pass"), nameOf(st.p)), el("h2", { text: fx(st.title) }), el("p", { class: "muted", text: fx(st.text) }),
+    el("button", { class: "btn primary big", text: fx(st.btn), onclick: () => next() })];
+  if (st.back != null) kids.push(el("button", { class: "btn small", text: fx(st.backText), onclick: () => goTo(st.back) }));
+  $("#handoffSheet").dataset.key = "";
+  $("#handoffSheet").replaceChildren(...kids);
+  setStage("handoff");
+}
+function showSummary() {
+  const [r1, r2] = S.battle.slice(-2);
+  const tot = [0, 0], parts = [[], []];
+  for (const r of [r1, r2]) if (r) { tot[r.setterIdx] += r.setterScore; tot[r.guesserIdx] += r.guesserScore; parts[r.setterIdx].push(`出題 ${r.setterScore}`); parts[r.guesserIdx].push(`猜題 ${r.guesserScore}`); }
+  const win = tot[0] === tot[1] ? -1 : tot[0] > tot[1] ? 0 : 1;
+  const side = i => el("div", { class: "side-score" + (win === i ? " win" : "") }, el("span", { class: "label", text: nameOf(i) }), el("b", { text: String(tot[i]) }), el("span", { class: "note", text: parts[i].join(" ＋ ") || "—" }));
+  $("#handoffSheet").replaceChildren(
+    el("span", { class: "label" }, ic("flag"), "對戰結果"),
+    el("h2", { text: win < 0 ? "平手！" : `${nameOf(win)} 贏了！` }),
+    el("div", { class: "vs" }, side(0), el("span", { class: "big-arrow", style: "font-size:32px", text: "vs" }), side(1)),
+    el("p", { class: "muted", text: "分數已記到排行榜" }),
+    el("div", { class: "row", style: "justify-content:center" }, ...(S.mode === "net" ? [
+      el("button", { class: "btn primary", text: "再戰一局", onclick: () => netRematch() }),
+      el("button", { class: "btn", text: "排行榜", onclick: () => openBoard() }),
+      el("button", { class: "btn", text: "離開房間", onclick: () => { netLeave(); newGame("net"); } })] : [
+      el("button", { class: "btn primary", text: "再戰一局", onclick: () => newGame("battle") }),
+      el("button", { class: "btn", text: "排行榜", onclick: () => openBoard() }),
+      el("button", { class: "btn", text: "改成輪流出題", onclick: () => newGame("single", 0) })])));
+  $("#handoffSheet").dataset.key = "summary";
+  if (win >= 0) confetti();
+  setStage("handoff");
+}
+function endButtons() {
+  if (S.mode === "battle") return [el("button", { class: "btn primary", text: "再戰一局", onclick: () => newGame("battle") })];
+  if (S.mode === "net") return [el("button", { class: "btn primary", text: "看對戰結果", onclick: () => next() })];
+  const s = S.setter, g = guesserOf(s);
+  return [
+    el("button", { class: "btn primary", text: `換${nameOf(g)}出題`, onclick: () => newGame("single", g) }),
+    el("button", { class: "btn", text: `${nameOf(s)}再畫一張`, onclick: () => newGame("single", s) }),
+    el("button", { class: "btn", text: "同一張畫再藏一次", onclick: () => { startGeneration(S.slots[s], true); goTo(1); } }),
+  ];
+}
+
+/* ---------- waiting room ---------- */
+function renderWait() {
+  const st = S.plan[S.planAt]; if (!st || st.t !== "wait") return;
+  const slots = st.ps.map(i => S.slots[i]);
+  $("#waitRows").replaceChildren(...slots.map(G => {
+    const srcs = [...new Set(G.variants.filter(v => v?.status === "ready").map(v => v.source).filter(Boolean))];
+    const local = G.variants.some(v => v?.usingLocal && v.status === "working");
+    return el("div", { class: "prow" }, el("h3", { text: `${nameOf(G.idx)}的畫` }),
+      el("div", { class: "lvls" }, ...LEVELS.map((L, i) => {
+        const v = G.variants[i], s = v?.status || "working";
+        const t = s === "ready" ? "好了" : s === "failed" ? "沒成功" : `${Math.round((Date.now() - (v?.started || Date.now())) / 1000)}s`;
+        return el("span", { class: "lvl " + s }, s === "working" ? el("i") : null, el("span", { text: `${L.name}・${t}` }));
+      })),
+      el("span", { class: "note", text: local ? "大約要 40–60 秒" : "" }));
+  }), ...(S.mode === "net" ? [(o => el("div", { class: "prow" }, el("h3", { text: `${o?.name || "對手"}那邊` }),
+      el("span", { class: "note", text: o ? (o.online ? `現在：${o.status || "連線中"}` : "斷線了") : "還沒加入房間" })))(oppInfo())] : []));
+  const done = G => !slotWorking(G) || G.variants.some(v => v?.status === "ready");
+  const all = slots.every(slotReady), ok = slots.every(G => G.variants.length && done(G));
+  const btn = $("#waitGo"); btn.disabled = !ok;
+  btn.replaceChildren(ic(ok ? "play" : "hourglass"), all ? "圖好了！去挑畫" : ok ? "先去挑好了的" : "等 AI 畫完…");
+}
+$("#waitGo").onclick = () => next();
+
+/* ---------- OOXX while waiting ---------- */
+const T = { b: Array(9).fill(""), turn: "O", first: "O", over: false, win: null, cpu: false, tally: { O: 0, X: 0, D: 0 } };
+const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+function tWinner(b) { for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return { who: b[l[0]], line: l }; return b.every(Boolean) ? { who: "D", line: [] } : null; }
+const tName = s => s === "O" ? nameOf(0) : T.cpu ? "電腦" : nameOf(1);
+function tMinimax(b, p) {
+  const w = tWinner(b); if (w) return { score: w.who === "X" ? 10 : w.who === "O" ? -10 : 0 };
+  let best = null;
+  for (let i = 0; i < 9; i++) if (!b[i]) { b[i] = p; const s = tMinimax(b, p === "X" ? "O" : "X").score * .9; b[i] = ""; if (!best || (p === "X" ? s > best.score : s < best.score)) best = { score: s, move: i }; }
+  return best;
+}
+function tCpu() {
+  if (T.over || T.turn !== "X") return;
+  const free = T.b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  const mv = Math.random() < .25 || free.length === 9 ? free[Math.floor(Math.random() * free.length)] : tMinimax(T.b.slice(), "X").move;
+  T.b[mv] = "X"; tAfter();
+}
+function tAfter() { const w = tWinner(T.b); if (w) { T.over = true; T.win = w; T.tally[w.who]++; } else T.turn = T.turn === "O" ? "X" : "O"; renderTTT(); }
+function tPlay(i) {
+  if (S.mode === "net" && NET.pid) {
+    if (T.over || T.b[i] || T.turn !== mySym()) return;
+    T.b[i] = T.turn; renderTTT();
+    NET.api(`/api/room/${NET.code}/ttt`, { pid: NET.pid, cell: i }).then(netApply).catch(() => {});
+    return;
+  }
+  if (T.over || T.b[i] || (T.cpu && T.turn === "X")) return; T.b[i] = T.turn; tAfter(); if (T.cpu && !T.over) setTimeout(tCpu, 380); }
+function tReset() {
+  if (S.mode === "net" && NET.pid) { NET.api(`/api/room/${NET.code}/ttt`, { pid: NET.pid, reset: true }).then(netApply).catch(() => {}); return; }
+  T.b = Array(9).fill(""); T.first = T.first === "O" ? "X" : "O"; T.turn = T.first; T.over = false; T.win = null; renderTTT(); if (T.cpu) setTimeout(tCpu, 380); }
+function renderTTT() {
+  const net = S.mode === "net" && !!NET.pid, you = s => net && s === mySym() ? "（你）" : "";
+  const status = T.over ? (T.win.who === "D" ? "平手！" : `${tName(T.win.who)}${you(T.win.who)} 贏了！`) : net ? (T.turn === mySym() ? `輪到你（${T.turn}）` : `等 ${tName(T.turn)} 下（${T.turn}）`) : `輪到 ${tName(T.turn)}（${T.turn}）`;
+  const board = el("div", { class: "ttt-board", role: "grid", "aria-label": "OOXX 棋盤" }, ...T.b.map((v, i) => {
+    const b = el("button", { "data-v": v, "aria-label": v ? `第 ${i + 1} 格：${v}` : `第 ${i + 1} 格，空`, onclick: () => tPlay(i) }, v ? ic(v === "O" ? "o" : "x") : null);
+    if (v || T.over) b.disabled = true; if (T.win?.line.includes(i)) b.classList.add("win"); return b;
+  }));
+  $("#ttt").replaceChildren(
+    el("div", { class: "row", style: "justify-content:space-between;width:100%" }, el("span", { class: "label", text: "OOXX 小遊戲" }),
+      net ? el("span", { class: "note", text: "兩台裝置同步對戰" }) : el("div", { class: "seg" },
+        el("button", { role: "radio", "aria-checked": String(!T.cpu), text: "兩人對戰", onclick: () => { T.cpu = false; renderTTT(); } }),
+        el("button", { role: "radio", "aria-checked": String(T.cpu), text: "跟電腦玩", onclick: () => { T.cpu = true; renderTTT(); if (T.turn === "X") setTimeout(tCpu, 380); } }))),
+    el("p", { class: "ttt-status", "aria-live": "polite", text: status }),
+    board,
+    el("div", { class: "tally" }, el("span", {}, ic("o"), ` ${nameOf(0)} `, el("b", { text: String(T.tally.O) })), el("span", {}, ic("x"), ` ${tName("X")} `, el("b", { text: String(T.tally.X) })), el("span", {}, "平手 ", el("b", { text: String(T.tally.D) }))),
+    el("button", { class: "btn small", text: T.over ? "再來一局" : "重新開始", onclick: () => tReset() }));
+}
+
+/* ---------- two devices at once: a room on the local server (local_bridge.py --lan) ----------
+   both players draw at the same time, both pictures are generated at the same time, they play OOXX
+   together while waiting, then each one searches the other's picture at the same time. */
+const NET = { code: "", pid: "", slot: 0, state: null, timer: 0, round: 0, busy: false, sent: 0, uploading: false, upErr: "",
+  getting: false, pendingResult: null, sumShown: 0, fails: 0, tttKey: "", msg: "" };
+const ME = () => NET.slot, OPP = () => 1 - NET.slot;
+NET.api = async (path, body) => {
+  const opt = body === undefined ? { signal: timeoutSignal(20000) }
+    : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: timeoutSignal(30000) };
+  let r;
+  try { r = await fetch(LOCAL.base() + path, opt); } catch (e) { throw new Error("連不上伺服器"); }
+  if (!r.ok) {
+    let m = ""; try { const t = await r.text(); m = (t.match(/<p>([\s\S]*?)<\/p>/)?.[1] || t).replace(/<[^>]+>/g, "").trim().slice(0, 60); } catch (e) {}
+    throw new Error(m || "伺服器回應 " + r.status);
+  }
+  return r.json();
+};
+const oppInfo = () => NET.state?.players.find(p => p.slot === OPP()) || null;
+function netStatusText() {
+  const st = S.plan[S.planAt]; if (!st) return "";
+  if (st.t === "seek" && S.b?.done) return "找完了";
+  return { draw: "作畫中", wait: "等圖・玩 OOXX", pick: "挑畫中", netwait: "已出好題", seek: "找畫中", netsum: "找完了" }[st.t] || "";
+}
+function netStart(j) {
+  S.home = false;
+  NET.code = j.code; NET.pid = j.pid; NET.slot = j.slot; NET.round = j.state.round;
+  NET.sent = 0; NET.pendingResult = null; NET.sumShown = 0; NET.fails = 0; NET.msg = ""; NET.tttKey = "";
+  S.netNames = ["", ""]; S.netNames[j.slot] = netMyName();
+  if (j.slot === 1) { const a = S.slots[0], b = S.slots[1]; for (const k of SLOT_KEYS) b[k] = a[k]; Object.assign(a, newSlot(0)); }
+  S.plan = planNet(NET.slot); S.planAt = 0; S.cur = S.slots[NET.slot];
+  netApply(j.state);
+  clearInterval(NET.timer); NET.timer = setInterval(netPoll, 900);
+  runStep(); renderNetPanel();
+}
+function netLeave() {
+  S.home = true;
+  clearInterval(NET.timer); NET.timer = 0;
+  NET.code = NET.pid = ""; NET.state = null; NET.pendingResult = null;
+  $("#netBar").hidden = true; renderNetPanel();
+}
+async function netPoll() {
+  if (!NET.pid || NET.busy) return; NET.busy = true;
+  try {
+    let st;
+    if (NET.pendingResult && !NET.state?.results[ME()]) st = await NET.api(`/api/room/${NET.code}/result`, { pid: NET.pid, result: NET.pendingResult });
+    else st = await NET.api(`/api/room/${NET.code}/sync`, { pid: NET.pid, status: netStatusText() });
+    NET.fails = 0; NET.msg = ""; netApply(st);
+  } catch (e) {
+    NET.fails++;
+    if (NET.fails >= 3) { NET.msg = /房間/.test(e.message) ? e.message : "和伺服器斷線了，重新連線中…"; renderNetBar(); }
+  } finally { NET.busy = false; }
+}
+function netApply(st) {
+  if (!st || !NET.pid) return;
+  NET.state = st;
+  for (const p of st.players) if (p.name) S.netNames[p.slot] = p.name;
+  if (st.round !== NET.round) {
+    const opp = oppInfo();
+    NET.round = st.round; NET.sent = 0; NET.pendingResult = null; NET.sumShown = 0;
+    newGame("net");
+    toast(`${opp?.name || "對手"}開了新的一局，開始畫吧！`, "good");
+  }
+  netTTT(st.ttt);
+  renderNetBar();
+  if (S.stage === "draw" && S.planAt === 0) { renderNetPanel(); syncDrawTitle(); }
+  if (S.stage === "wait") renderWait();
+  const cur = S.plan[S.planAt];
+  if (cur?.t === "netwait") {
+    if (NET.sent === NET.round && st.ready[String(OPP())] && !NET.getting) netFetch();
+    else showNetWait();
+  }
+  if (cur?.t === "netsum") showNetSum();
+}
+function renderNetBar() {
+  const bar = $("#netBar");
+  if (!NET.pid) { bar.hidden = true; return; }
+  const o = oppInfo();
+  bar.hidden = false;
+  bar.replaceChildren(
+    el("span", { class: "mono", text: `房間 ${NET.code}` }),
+    el("span", {}, "你是 ", el("b", { text: nameOf(ME()) })),
+    el("span", {}, "對手 ", el("b", { text: o ? o.name : "還沒加入" }), o ? el("span", { class: "tag" + (o.online ? "" : " off"), text: o.online ? o.status || "連線中" : "斷線了" }) : null),
+    ...(NET.msg ? [el("span", { class: "status-line bad", text: NET.msg })] : []));
+}
+const netNameEl = $("#netName"), netCodeEl = $("#netCode");
+const netMyName = () => (netNameEl.value || "").trim() || (NET.slot ? "玩家 B" : "玩家 A");
+function renderNetPanel() {
+  const box = $("#netPanel"); if (!box) return;
+  box.hidden = S.mode !== "net";
+  $("#namesBox").hidden = S.mode === "net";
+  if (S.mode !== "net") return;
+  const kids = [];
+  if (NET.pid) {
+    const o = oppInfo();
+    kids.push(el("div", { class: "room-code" }, el("span", { class: "label", text: "房號" }), el("b", { class: "mono", text: NET.code })),
+      el("p", { class: "muted", text: o ? `已和 ${o.name} 連上，開畫吧！` : "把房號告訴朋友，請對方輸入加入。可以先開始畫。" }),
+      el("button", { class: "btn small", text: "離開房間", onclick: () => { netLeave(); newGame("net", 0, true); } }));
+  } else {
+    const off = !LOCAL.ok;
+    kids.push(
+      el("label", { class: "netname" }, "你的名字", netNameEl),
+      el("div", { class: "row" },
+        el("button", { class: "btn primary small", text: "建立房間", onclick: netCreate, ...(off ? { disabled: "" } : {}) }),
+        el("span", { class: "muted", text: "或" }), netCodeEl,
+        el("button", { class: "btn small", text: "加入", onclick: netJoin, ...(off ? { disabled: "" } : {}) })),
+      el("p", { class: "status-line" + (off ? " bad" : ""), text: off
+        ? "連線對戰要先由主持人的電腦開房（右上角設定裡有說明）。"
+        : "一台按「建立房間」，另一台輸入房號加入。" }));
+    if (NET.err) kids.push(el("p", { class: "status-line bad", text: NET.err }));
+  }
+  const key = [NET.pid, NET.code, oppInfo()?.name, LOCAL.ok, NET.err].join("|");
+  if (box.dataset.key === key) return; box.dataset.key = key;
+  box.replaceChildren(...kids);
+}
+async function netCreate() {
+  NET.err = ""; store.set("hh-netname", netNameEl.value);
+  try { netStart(await NET.api("/api/room/create", { name: netMyName() })); } catch (e) { NET.err = "建立失敗：" + e.message; renderNetPanel(); }
+}
+async function netJoin() {
+  NET.err = ""; store.set("hh-netname", netNameEl.value);
+  const code = (netCodeEl.value || "").replace(/\D/g, "");
+  if (code.length !== 4) { NET.err = "請輸入 4 碼房號。"; return renderNetPanel(); }
+  try { netStart(await NET.api("/api/room/join", { code, name: (netNameEl.value || "").trim() || "玩家 B" })); } catch (e) { NET.err = "加入失敗：" + e.message; renderNetPanel(); }
+}
+/* the chosen picture travels as a JPEG plus the answer mask; the setter's strokes go along so the guesser's hints work */
+function u8ToB64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
+function packPuzzle(G) {
+  const v = G.chosen;
+  return { round: NET.round, level: v.level, image: v.canvas.toDataURL("image/jpeg", .9), hide: v.hide, cell: v.cell || null,
+    rend: { w: v.rend.w, h: v.rend.h, mask: u8ToB64(v.rend.mask), changes: v.rend.changes || [] },
+    things: v.things || 0, theme: v.theme || "", objects: (v.objects || []).filter(o => o.bbox).map(o => ({ label: o.label, bbox: o.bbox })),
+    artName: v.artName || "", areaK: v.areaK || 3, source: v.source || "", info: v.info || "",
+    what: G.what || "", strokes: G.strokes };
+}
+async function unpackPuzzle(P) {
+  const G = S.slots[OPP()];
+  Object.assign(G, newSlot(G.idx), { drawingVersion: G.drawingVersion + 1 });
+  G.strokes = Array.isArray(P.strokes) ? P.strokes : []; G.what = P.what || "";
+  G.style = analyze(G.strokes); G.orig = withSlot(G, cropDrawing);
+  const img = await loadImg(P.image), cv = canvasEl(W, H); cv.getContext("2d").drawImage(img, 0, 0, W, H);
+  G.chosen = { level: P.level, status: "ready", canvas: cv, hide: P.hide, cell: P.cell,
+    rend: { w: P.rend.w, h: P.rend.h, mask: unb64(P.rend.mask), changes: P.rend.changes || [] },
+    things: P.things, theme: P.theme, objects: P.objects || [], artName: P.artName, areaK: P.areaK, source: P.source, info: P.info };
+  G.variants = [G.chosen];
+}
+async function netUpload() {
+  if (NET.sent === NET.round || NET.uploading) return;
+  NET.uploading = true; NET.upErr = ""; showNetWait();
+  try { const st = await NET.api(`/api/room/${NET.code}/puzzle`, { pid: NET.pid, puzzle: packPuzzle(S.slots[ME()]) }); NET.sent = NET.round; netApply(st); }
+  catch (e) { NET.upErr = "題目沒送出去：" + e.message; }
+  finally { NET.uploading = false; if (S.plan[S.planAt]?.t === "netwait") showNetWait(); }
+}
+async function netFetch() {
+  NET.getting = true; showNetWait();
+  try {
+    const P = await NET.api(`/api/room/${NET.code}/puzzle/${OPP()}?pid=${encodeURIComponent(NET.pid)}`);
+    await unpackPuzzle(P);
+    if (S.plan[S.planAt]?.t === "netwait") next();
+  } catch (e) { NET.upErr = "拿不到對手的題目：" + e.message + "，再試一次中…"; }
+  finally { NET.getting = false; }
+}
+function showNetWait() {
+  if (S.plan[S.planAt]?.t !== "netwait") return;
+  const o = oppInfo(), mine = NET.sent === NET.round, theirs = NET.state?.ready[String(OPP())];
+  const kids = [el("span", { class: "big-arrow" }, ic(mine ? "check" : "hourglass"), mine ? "出題完成" : "送出中…"),
+    el("h2", { text: theirs ? `${o?.name || "對手"}也出好題了！` : `等${o?.name || "對手"}出題…` }),
+    el("p", { class: "muted", text: theirs ? "正在拿對手的畫，馬上開始找。" : `對手現在：${o ? (o.online ? o.status : "斷線了") : "還沒加入房間"}。兩人都出好題後，會同時開始找對方的畫。` })];
+  if (NET.upErr) kids.push(el("p", { class: "status-line bad", text: NET.upErr }), el("button", { class: "btn", text: "重送題目", onclick: () => netUpload() }));
+  if (!mine) kids.push(el("button", { class: "btn small", text: "我想換一張", onclick: () => goTo(S.plan.findIndex(st => st.t === "pick")) }));
+  if (sheetKey(["w", mine, theirs, o?.name, o?.online, o?.status, NET.upErr].join("|"))) $("#handoffSheet").replaceChildren(...kids);
+  if (S.stage !== "handoff") setStage("handoff");
+}
+function showNetSum() {
+  const r = NET.state?.results || {}, mine = r[String(ME())], theirs = r[String(OPP())];
+  if (mine && theirs) {
+    if (NET.sumShown === NET.round) return;
+    NET.sumShown = NET.round; S.battle = [r["1"], r["0"]]; return showSummary();
+  }
+  const o = oppInfo(), m = NET.pendingResult;
+  const kids = [el("span", { class: "big-arrow" }, ic("check"), "你找完了"),
+    el("h2", { text: `等${o?.name || "對手"}找完…` }),
+    el("p", { class: "muted", text: m ? `你這回合：${m.win ? `找到了（問 ${m.used} 題、圈錯 ${m.wrong} 次）` : "沒找到"}。對手現在：${o ? (o.online ? o.status : "斷線了") : "—"}。` : "" }),
+    el("button", { class: "btn small", text: "排行榜", onclick: () => openBoard() })];
+  if (sheetKey(["s", o?.name, o?.online, o?.status, !!m].join("|"))) $("#handoffSheet").replaceChildren(...kids);
+  if (S.stage !== "handoff" && S.stage !== "board") setStage("handoff");
+}
+function netTTT(t) {
+  if (!t) return;
+  const k = JSON.stringify(t); if (k === NET.tttKey) return; NET.tttKey = k;
+  Object.assign(T, { b: t.b.slice(), turn: t.turn, first: t.first, over: t.over, win: t.win, tally: { ...t.tally }, cpu: false });
+  if (S.stage === "wait") renderTTT();
+}
+const sheetKey = k => { const s = $("#handoffSheet"); if (s.dataset.key === k) return false; s.dataset.key = k; return true; };
+const mySym = () => ME() === 0 ? "O" : "X";
+function netRematch() { NET.api(`/api/room/${NET.code}/rematch`, { pid: NET.pid, round: NET.round }).then(netApply).catch(e => toast("開不了新局：" + e.message, "bad")); }
+
+/* ---------- stages ---------- */
+const ORDER = ["home", "draw", "wait", "pick", "handoff", "seek", "board"];
+const STEP_IDX = { draw: 0, wait: 1, pick: 2, netwait: 3, seek: 3, summary: 4 };
+function setStage(s) {
+  if (S.home && s !== "board") { if (S.stage === "home") return; s = "home"; }
+  S.stage = s; document.body.dataset.stage = s;
+  if (s === "home") syncStartBtn();
+  for (const k of ORDER) $("#stage-" + k).hidden = k !== s;
+  const cur = S.plan[S.planAt]?.t;
+  const nx = s === "handoff" ? (cur === "summary" || cur === "netsum" ? "summary" : cur === "netwait" ? "netwait" : S.plan[S.planAt + 1]?.t) : s;
+  const idx = s === "board" ? -1 : STEP_IDX[nx] ?? -1;
+  document.querySelectorAll("#steps li").forEach((li, i) => { li.classList.toggle("on", i === idx); li.classList.toggle("done", idx >= 0 && i < idx); });
+  $("#netBar").hidden = !(S.mode === "net" && NET.pid);
+  if (s === "pick") {
+    $("#pickWho").textContent = nameOf(S.cur.idx);
+    $("#pickTitle").textContent = `挑一張要給${nameOf(guesserOf(S.cur.idx))}找的畫`;
+    $("#backDraw").hidden = S.mode === "battle";
+    $("#cards").replaceChildren(); S.variants.forEach((_, i) => renderCard(i));
+  }
+  if (s === "wait") {
+    const net = S.mode === "net";
+    $("#waitLabel").textContent = net ? `房間 ${NET.code}` : "等一下下";
+    $("#waitTitle").textContent = net ? `AI 藏畫中…先跟${nameOf(OPP())}來一局 OOXX！` : "AI 藏畫中…先來一局 OOXX！";
+    $("#waitText").textContent = net ? "圖好了就去挑，兩人都出好題就同時開找。" : "圖不會先露出來，放心玩。";
+    renderWait(); renderTTT();
+  }
+  if (s === "board") loadServerBoard();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function syncDrawUI() {
+  $("#what").value = S.what || ""; $("#customStyle").value = S.customStyle || "";
+  [...$("#artPick").children].forEach(x => x.setAttribute("aria-checked", String(x.dataset.id === S.art)));
+  $("#customStyle").hidden = S.art !== "custom";
+  $("#exampleNote").hidden = !S.isExample;
+  renderPad(); S.style = analyze(S.strokes); renderPrints();
+  syncDrawTitle();
+}
+function syncDrawTitle() {
+  $("#goGen").disabled = !canGo();
+  const me = S.cur.idx, other = guesserOf(me);
+  $("#drawWho").textContent = nameOf(me);
+  $("#drawTitle").textContent = S.mode !== "single" ? `${nameOf(me)}，畫一樣東西考${nameOf(other)}！` : "畫一樣東西！";
+  $("#goGen").textContent = S.mode === "battle" ? (me === 0 ? `畫好了，換${nameOf(1)}畫` : "畫好了，開始藏畫")
+    : S.mode === "net" ? (NET.pid ? "交給 AI 藏起來" : "先建立或加入房間") : "交給 AI 藏起來";
+}
+function syncModeUI() {
+  [...$("#modeSeg").children].forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === S.mode)));
+  $("#modeHint").textContent = S.mode === "battle" ? "兩人各畫一張互相考，總分高的贏！"
+    : S.mode === "net" ? "兩人各拿一台裝置，同時畫、同時找！" : "一人畫、一人找，玩完換人出題。";
+  syncStartBtn();
+  renderNetPanel();
+  $("#nameA").value = S.names[0] || ""; $("#nameB").value = S.names[1] || "";
+}
+function ic(n, cls = "") {
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use");
+  s.setAttribute("class", ("ic " + cls).trim()); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + n); s.append(u); return s;
+}
+function syncStartBtn() {
+  const b = $("#startBtn"); if (!b) return;
+  b.hidden = S.mode === "net" && !NET.pid;
+  b.replaceChildren(ic("play"), S.planAt > 0 || NET.pid ? "繼續遊戲" : "開始遊戲");
+}
+function confetti(n = 90) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = el("div", { class: "confetti", "aria-hidden": "true" }), cs = ["#F0C060", "#E8806C", "#9CC49A", "#7FA3DB", "#B79AD9"];
+  for (let i = 0; i < n; i++) { const p = el("i"); Object.assign(p.style, { left: Math.random() * 100 + "%", background: cs[i % cs.length], animationDuration: 1.6 + Math.random() * 1.6 + "s", animationDelay: Math.random() * .4 + "s" }); p.style.setProperty("--dx", (Math.random() * 200 - 100) + "px"); p.style.setProperty("--rot", (Math.random() * 1080 - 540) + "deg"); box.append(p); }
+  document.body.append(box); setTimeout(() => box.remove(), 3800);
+}
+function countUp(node, to) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !to) { node.textContent = String(to); return node; }
+  const t0 = performance.now(), d = 900; node.textContent = "0";
+  const f = t => { const k = Math.min(1, (t - t0) / d); node.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f); return node;
+}
+function openBoard() { if (S.stage !== "board") S.prevStage = S.stage; setStage("board"); }
+
+$("#goGen").onclick = () => {
+  if (!S.strokes.some(s => !s.erase)) return;
+  startGeneration(S.cur);
+  next();
+};
+$("#backDraw").onclick = () => goTo(Math.max(0, S.plan.findIndex(st => st.t === "draw" && st.p === S.cur.idx)));
+$("#boardBtn").onclick = () => openBoard();
+$("#boardBack").onclick = () => { setStage(S.prevStage || "draw"); const c = S.plan[S.planAt]?.t; if (c === "netsum" || c === "netwait") { $("#handoffSheet").dataset.key = ""; runStep(); } };
+$("#boardClear").onclick = e => {
+  const b = e.currentTarget;
+  if (!b.dataset.arm) { b.dataset.arm = "1"; b.textContent = "再按一次確定清空"; return; }
+  if (BOARD_SRC === "server") { fetch(LOCAL.base() + "/api/board/clear", { method: "POST" }).finally(loadServerBoard); return; }
+  BOARD = { players: {}, games: [] }; store.set("hh-board-v1", BOARD); renderBoard();
+};
+[...$("#modeSeg").children].forEach(b => b.onclick = () => { if (b.dataset.mode !== S.mode) newGame(b.dataset.mode, 0, true); });
+["#nameA", "#nameB"].forEach((sel, i) => $(sel).addEventListener("input", e => { S.names[i] = e.target.value; store.set("hh-names", S.names); syncDrawUI(); }));
+$("#what").addEventListener("input", e => { S.what = e.target.value; });
+$("#customStyle").addEventListener("input", e => { S.customStyle = e.target.value; });
+netNameEl.value = store.get("hh-netname", "");
+$("#engineSel").value = SET.engine; $("#localUrl").value = SET.url; $("#localHider").value = SET.hider;
+$("#engineSel").onchange = e => { SET.engine = e.target.value; saveSettings(); if (wantLocal()) LOCAL.probe(); updatePill(); };
+$("#localUrl").onchange = e => { SET.url = e.target.value.trim(); saveSettings(); LOCAL.probe(); };
+$("#localHider").onchange = e => { SET.hider = e.target.value; saveSettings(); };
+$("#localTest").onclick = () => { const s = $("#localStatus"); s.className = "status-line"; s.textContent = "測試中…"; LOCAL.probe(); };
+
+$("#startBtn").onclick = () => { S.home = false; runStep(); };
+$("#homeBtn").onclick = () => { S.home = true; setStage("home"); };
+$("#setBtn").onclick = () => $("#setDlg").showModal();
+$("#setClose").onclick = () => $("#setDlg").close();
+S.home = true;
+buildTools();
+S.plan = planSingle(0); S.planAt = 0;
+loadExample();
+syncModeUI();
+runStep();
+updatePill();
+if (wantLocal()) LOCAL.probe();
+})();
+</script>
