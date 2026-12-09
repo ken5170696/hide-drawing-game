@@ -1,0 +1,4 @@
+flask>=3.1
+anthropic>=2.8
+google-genai          # Gemini as the MLLM (GEMINI_API_KEY), free tier available
+pillow>=11

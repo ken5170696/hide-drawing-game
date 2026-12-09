@@ -866,7 +866,8 @@ function localStrokes(G) {
 LOCAL.hide = async (G, signal) => {
   const r = await fetch(LOCAL.base() + "/api/hide", {
     method: "POST", signal, headers: { "content-type": "application/json" },
-    body: JSON.stringify({ strokes: localStrokes(G), label: (G.what || "").trim(), engine: SET.hider || undefined }),
+    body: JSON.stringify({ strokes: localStrokes(G), label: (G.what || "").trim(), engine: SET.hider || undefined,
+      art: (({ id, name, prompt }) => ({ id, name, prompt: prompt || "" }))(G.genArt || currentArt()) }),
   }).catch(e => { throw { code: signal?.aborted ? "cancelled" : "local_offline", message: String(e) }; });
   if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw { code: "local_error", message: m || r.status }; }
   const j = await r.json();
@@ -898,12 +899,17 @@ async function localVariant(c, data) {
   const id = m.getImageData(0, 0, hw, hh).data, mask = new Uint8Array(hw * hh);
   for (let i = 0; i < mask.length; i++) mask[i] = id[i * 4 + 3];
   const diff = data.engine === "diffusion";
-  const changes = diff ? ["場景裡的東西排成你的畫的形狀"] : ["縮放旋轉後藏進你的筆觸拼成的塗鴉"];
+  const how = {   // how the local diffusion model hid it, per difficulty (c.mode from the server)
+    object: ["畫成真的物件，放在它該在的地方", "Stable Diffusion 把你的畫畫成真的物件，放進它該出現的地方，旁邊還有其他東西。"],
+    camouflage: ["顏色貼近周圍，旁邊有形狀相近的東西擋住一點", "Stable Diffusion 把你的畫畫成真的物件，顏色貼近周圍，旁邊有形狀相近的東西，還被擋住一小部分。"],
+    shape: ["場景裡的東西排成你的畫的形狀", "Stable Diffusion 讓場景自己排成你的畫的形狀，要圈得剛好才算。"],
+  }[c.mode] || ["場景裡的東西排成你的畫的形狀", "Stable Diffusion 讓場景自己排成你的畫的形狀，要圈得剛好才算。"];
+  const changes = diff ? [how[0]] : ["縮放旋轉後藏進你的筆觸拼成的塗鴉"];
   return {
     canvas: cv, hide: { x: hx, y: hy, w: hw, h: hh }, cell: null, rend: { w: hw, h: hh, mask, changes },
-    things: 0, theme: c.scene_zh || (diff ? "本地模型的場景" : "你的筆觸拼成的塗鴉森林"), objects: [], artName: "",
+    things: 0, theme: c.scene_zh || (diff ? "本地模型的場景" : "你的筆觸拼成的塗鴉森林"), objects: [], artName: data.art_name || "",
     areaK: diff ? 1.6 : 3, source: diff ? "本地・擴散模型" : "本地・筆觸拼貼",
-    info: (diff ? "Stable Diffusion 讓場景自己排成你的畫的形狀，形狀比較大，要圈得剛好才算。" : "原型的筆觸拼貼：用你的線條碎片當背景。") +
+    info: (diff ? how[1] : "原型的筆觸拼貼：用你的線條碎片當背景。") +
       (c.weak ? " 這張的形狀可能不太明顯，可以重新生成。" : "") + (data.seconds ? ` 花了 ${Math.round(data.seconds)} 秒。` : ""),
   };
 }
@@ -1793,7 +1799,7 @@ function renderWait() {
         const t = s === "ready" ? "好了" : s === "failed" ? "沒成功" : `${Math.round((Date.now() - (v?.started || Date.now())) / 1000)}s`;
         return el("span", { class: "lvl " + s }, s === "working" ? el("i") : null, el("span", { text: `${L.name}・${t}` }));
       })),
-      el("span", { class: "note", text: local ? "大約要 40–60 秒" : "" }));
+      el("span", { class: "note", text: local ? "大約要 4–5 分鐘" : "" }));
   }), ...(S.mode === "net" ? [(o => el("div", { class: "prow" }, el("h3", { text: `${o?.name || "對手"}那邊` }),
       el("span", { class: "note", text: o ? (o.online ? `現在：${o.status || "連線中"}` : "斷線了") : "還沒加入房間" })))(oppInfo())] : []));
   const done = G => !slotWorking(G) || G.variants.some(v => v?.status === "ready");

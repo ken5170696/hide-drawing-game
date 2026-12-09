@@ -1,0 +1,7 @@
+# Optional GPU hider. Install torch with CUDA first, e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+# then:
+diffusers>=0.32
+transformers>=4.45
+accelerate>=1.0
+safetensors>=0.4

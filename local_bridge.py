@@ -38,7 +38,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "prototype"))
 
 import app as proto  # noqa: E402  原型的 Flask 伺服器（會設定 HF_HOME、載入各模組）
 import ai  # noqa: E402
@@ -47,7 +47,7 @@ import doodle  # noqa: E402
 import hider_diffusion  # noqa: E402
 from flask import abort, jsonify, request, send_from_directory  # noqa: E402
 
-GAME_DIR = os.environ.get("GAME_DIR", os.path.join(HERE, "game"))
+GAME_DIR = os.environ.get("GAME_DIR", HERE)
 app = proto.app
 gpu_lock = proto.threading.Lock()  # 一次只跑一個擴散模型工作，避免顯示記憶體不夠
 
@@ -112,13 +112,16 @@ def hide():
         label = ((ai.recognize(doodle_png) or {}).get("label") or "").strip()
     label = label or "塗鴉"
     shape = (body.get("shape") or "").strip()[:100]
+    art = body.get("art") if isinstance(body.get("art"), dict) else {}
+    art = {"id": str(art.get("id") or "none")[:20], "name": str(art.get("name") or "")[:40],
+           "prompt": str(art.get("prompt") or "")[:300]}
     requested = body.get("engine") if body.get("engine") in ("lite", "diffusion") else None
     hider = proto.engine(requested)
     seed = random.randrange(1 << 30)
 
     if hider is hider_diffusion:
         with gpu_lock:
-            scene = ai.suggest_scene(label, shape, doodle_png)
+            scene = dict(ai.suggest_scene(label, shape, doodle_png), art=art)
             results, spare = hider.generate_all(strokes, seed, scene)
             proto.calibrate_pool(results, spare, label)
     else:
@@ -141,8 +144,10 @@ def hide():
             "weak": bool(meta.get("weak", False)),
             "verdict": check.get("verdict", "unchecked"),
             "scene_zh": meta.get("scene_zh", ""),
+            "mode": meta.get("mode", "shape"),
         })
     return jsonify(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(),
+                   art_name=art["name"] if art["id"] != "none" and hider is hider_diffusion else "",
                    seconds=round(time.time() - t0, 1), candidates=cards)
 
 

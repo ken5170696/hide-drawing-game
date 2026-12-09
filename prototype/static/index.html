@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藏畫猜謎</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a href="#/" class="brand">藏畫猜謎</a>
+  <span id="status" class="status"></span>
+</header>
+
+<main>
+  <!-- ① draw -->
+  <section id="view-draw" class="view">
+    <h1>① 畫一個東西</h1>
+    <p class="hint">畫好後按「AI 辨識」，AI 會判斷你畫的是什麼，你可以修改後當作謎底。</p>
+    <div class="draw-layout">
+      <canvas id="pad" width="512" height="512" aria-label="畫布"></canvas>
+      <div class="tools">
+        <label>顏色 <input type="color" id="pen-color" value="#333333"></label>
+        <label>粗細 <input type="range" id="pen-width" min="2" max="18" value="6"></label>
+        <div class="swatches" id="swatches"></div>
+        <button id="undo" class="ghost">復原</button>
+        <button id="clear" class="ghost">清除</button>
+        <button id="recognize" class="primary">AI 辨識</button>
+      </div>
+    </div>
+
+    <div id="confirm" class="card" hidden>
+      <h2>② 確認謎底</h2>
+      <p id="recog-note" class="hint"></p>
+      <div class="chips" id="alts"></div>
+      <div class="row">
+        <input id="label" maxlength="20" placeholder="謎底，例如：貓">
+        <select id="engine" aria-label="藏畫引擎">
+          <option value="lite">筆觸拼貼（CPU・Sketch-RNN 背景）</option>
+          <option value="diffusion" disabled>擴散模型（GPU）</option>
+        </select>
+        <button id="generate" class="primary">生成三種難度</button>
+      </div>
+      <p id="gen-note" class="hint" hidden></p>
+    </div>
+  </section>
+
+  <!-- ③ pick -->
+  <section id="view-pick" class="view" hidden>
+    <h1>③ 挑一題</h1>
+    <p class="hint">謎底：<b id="pick-label"></b>　場景：<span id="pick-scene"></span></p>
+    <div class="candidates" id="candidates"></div>
+    <div class="row">
+      <button id="regen" class="ghost">全部重新生成</button>
+      <button id="back-draw" class="ghost">回去改畫</button>
+    </div>
+  </section>
+
+  <!-- ④ share -->
+  <section id="view-share" class="view" hidden>
+    <h1>題目完成！</h1>
+    <p class="hint">把連結傳給朋友，他們要用是非題問 AI，猜出你藏了什麼。</p>
+    <div class="row">
+      <input id="share-link" readonly>
+      <button id="copy" class="primary">複製連結</button>
+    </div>
+    <p><a id="share-open" href="#">自己先玩玩看 →</a>　<a href="#/">再出一題</a></p>
+  </section>
+
+  <!-- play -->
+  <section id="view-play" class="view" hidden>
+    <h1>這幅畫裡藏了什麼？</h1>
+    <p class="hint">用是非題問 AI（主持人只會回答 是／不是／無關），想到了就直接猜。猜錯也會用掉一次。</p>
+    <div class="play-layout">
+      <div class="puzzle-frame">
+        <img id="puzzle-img" alt="藏畫謎題">
+        <div id="reveal-box" class="reveal-box" hidden></div>
+      </div>
+      <div class="qa">
+        <div class="meter"><span id="diff-tag" class="tag"></span> 剩下 <b id="left"></b> 次</div>
+        <ol id="log" class="log"></ol>
+        <div id="play-controls">
+          <form id="ask-form" class="row">
+            <input id="question" maxlength="200" placeholder="是非題，例如：它是動物嗎？">
+            <button class="primary">提問</button>
+          </form>
+          <form id="guess-form" class="row">
+            <input id="guess" maxlength="50" placeholder="我猜是……">
+            <button class="accent">猜答案</button>
+          </form>
+        </div>
+        <div id="result" class="card result" hidden></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@magenta/sketch@0.2.0"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
