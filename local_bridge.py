@@ -73,7 +73,8 @@ def game():
 @app.get("/api/bridge")
 def bridge_status():
     eng = proto.engine().__name__.replace("hider_", "")
-    return jsonify(ok=True, engine=eng, diffusion=hider_diffusion.available(), ai=ai.enabled(), version=1)
+    return jsonify(ok=True, engine=eng, diffusion=hider_diffusion.available(), ai=ai.enabled(), version=1,
+                   gallery=len(gallery_ids()))
 
 
 def png_data_url(img):
@@ -103,8 +104,19 @@ def clean_strokes(raw):
 @app.post("/api/hide")
 def hide():
     """一次生成三種難度。回傳圖片（data URL）、答案框與 A 的畫被放到哪裡（用來判斷 B 有沒有圈對）。"""
-    t0 = time.time()
     body = request.get_json(force=True, silent=True) or {}
+    out, req = make_puzzle(body)
+    if out["engine"] == "diffusion" and GALLERY_SAVE:      # 擴散模型的成品自動收進圖庫
+        try:
+            out["gallery_id"] = gallery_save(req, out)
+        except OSError as e:
+            print(f"[gallery] 存檔失敗：{e}")
+    return jsonify(out)
+
+
+def make_puzzle(body):
+    """網頁 /api/hide 和預先生成圖庫（make_gallery.py）共用。回傳 (回應, 整理過的請求)。"""
+    t0 = time.time()
     strokes = clean_strokes(body.get("strokes"))
     doodle_png = calibrate.png_bytes(doodle.render_plain(strokes))
     label = (body.get("label") or "").strip()[:30]
@@ -142,13 +154,179 @@ def hide():
             "placed": [{"points": [[round(p[0], 1), round(p[1], 1)] for p in s["points"]],
                         "width": round(float(s.get("width", 4)), 2)} for s in meta.get("placed", [])],
             "weak": bool(meta.get("weak", False)),
+            "verified": bool(meta.get("verified", False)),
             "verdict": check.get("verdict", "unchecked"),
             "scene_zh": meta.get("scene_zh", ""),
             "mode": meta.get("mode", "shape"),
         })
-    return jsonify(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(),
-                   art_name=art["name"] if art["id"] != "none" and hider is hider_diffusion else "",
-                   seconds=round(time.time() - t0, 1), candidates=cards)
+    out = dict(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(),
+               art_name=art["name"] if art["id"] != "none" and hider is hider_diffusion else "",
+               seconds=round(time.time() - t0, 1), candidates=cards)
+    return out, {"strokes": strokes, "label": label, "art": art}
+
+
+# ---------------------------------------------------------------- 預先生成的圖庫
+# 每題一個資料夾：gallery/<id>/meta.json（A 的筆畫、謎底、畫風、答案位置）＋ easy/medium/hard.jpg ＋ thumb.jpg
+# ＋ drawing.png（A 的原畫）。
+# 擴散模型出的題目會自動存進來；make_gallery.py 可以一次預先生成很多題。
+# 資料夾會進 git，組員的電腦跑不動模型也能直接玩圖庫裡的題目（只要開這個伺服器，不需要顯示卡）。
+GALLERY_DIR = os.environ.get("GALLERY_DIR", os.path.join(HERE, "gallery"))
+GALLERY_SAVE = os.environ.get("GALLERY_SAVE", "1") != "0"
+gallery_lock = threading.Lock()
+
+
+def _jpg_bytes(img, side=None, quality=90):
+    if side:
+        img = img.resize((side, side))
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=quality)
+    return buf.getvalue()
+
+
+def gallery_save(req, out, root=None, checked=True):
+    """把一題存進圖庫（或 root 指定的資料夾），回傳它的 id。沒經過 MLLM 檢查的題目，資料夾名稱後面加「_未檢查」。"""
+    from PIL import Image
+    gid = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3) + ("" if checked else "_未檢查")
+    folder = os.path.join(root or GALLERY_DIR, gid)
+    os.makedirs(folder, exist_ok=True)
+    cards = []
+    for c in out["candidates"]:
+        img = Image.open(io.BytesIO(base64.b64decode(c["image"].split(",", 1)[1])))
+        with open(os.path.join(folder, c["difficulty"] + ".jpg"), "wb") as f:
+            f.write(_jpg_bytes(img))
+        if c["difficulty"] == "easy":
+            with open(os.path.join(folder, "thumb.jpg"), "wb") as f:
+                f.write(_jpg_bytes(img, 240, 80))
+        cards.append({k: v for k, v in c.items() if k != "image"})
+    doodle.render_plain(req["strokes"]).convert("RGB").resize((256, 256)).save(os.path.join(folder, "drawing.png"))
+    meta = {"id": gid, "created": int(time.time()), "label": out["label"], "art": req["art"],
+            "art_name": out["art_name"], "engine": out["engine"], "seconds": out["seconds"], "checked": checked,
+            "strokes": req["strokes"], "candidates": cards}
+    with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False)
+    print(f"[gallery] 存進圖庫：{gid}（{out['label']}）")
+    return gid
+
+
+def _gallery_meta(gid):
+    if not gid or "/" in gid or "\\" in gid or ".." in gid:
+        return None
+    try:
+        with open(os.path.join(GALLERY_DIR, gid, "meta.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def gallery_ids():
+    try:
+        return sorted((d for d in os.listdir(GALLERY_DIR) if os.path.isfile(os.path.join(GALLERY_DIR, d, "meta.json"))),
+                      reverse=True)
+    except OSError:
+        return []
+
+
+def _data_url(path, mime="image/jpeg"):
+    with open(path, "rb") as f:
+        return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+
+
+LEVEL_ORDER = ["easy", "medium", "hard"]
+_thumbs = {}                                   # (路徑, 修改時間) -> 縮圖 data URL
+
+
+def _thumb(path, side=240):
+    """圖庫的小圖（第一次要的時候才縮，之後記在記憶體）。"""
+    from PIL import Image
+    key = (path, os.path.getmtime(path))
+    if key not in _thumbs:
+        _thumbs[key] = "data:image/jpeg;base64," + base64.b64encode(
+            _jpg_bytes(Image.open(path), side, 80)).decode()
+    return _thumbs[key]
+
+
+def _gallery_all():
+    """圖庫所有題目的 meta（新的在前），每張圖片都要還在。"""
+    out = []
+    for gid in gallery_ids():
+        m = _gallery_meta(gid)
+        if not m:
+            continue
+        m["candidates"] = [c for c in m.get("candidates", [])
+                           if os.path.exists(os.path.join(GALLERY_DIR, gid, c["difficulty"] + ".jpg"))]
+        if m["candidates"]:
+            out.append(m)
+    return out
+
+
+@app.get("/api/gallery")
+def gallery_list():
+    """圖庫的題目（同一個謎底放在一起）：題目的畫、每個難度有幾張圖。"""
+    subjects = {}
+    for m in _gallery_all():
+        s = subjects.setdefault(m["label"], {"label": m["label"], "count": 0, "levels": dict.fromkeys(LEVEL_ORDER, 0),
+                                             "drawing": "", "newest": 0})
+        for c in m["candidates"]:
+            s["count"] += 1
+            s["levels"][c["difficulty"]] = s["levels"].get(c["difficulty"], 0) + 1
+        draw = os.path.join(GALLERY_DIR, m["id"], "drawing.png")
+        if not s["drawing"] and os.path.exists(draw):
+            s["drawing"] = _data_url(draw, "image/png")
+        s["newest"] = max(s["newest"], m.get("created", 0))
+    return jsonify(items=sorted(subjects.values(), key=lambda s: -s["newest"]))
+
+
+@app.get("/api/gallery/subject")
+def gallery_subject():
+    """一個謎底的所有圖：每張圖的難度、畫風、縮圖、答案位置（百分比，給出題的人偷看）。"""
+    label = request.args.get("label", "")
+    pics = []
+    for m in _gallery_all():
+        if m["label"] != label:
+            continue
+        for c in m["candidates"]:
+            n = c.get("size") or 768
+            x, y, w, h = c.get("box") or (0, 0, 0, 0)
+            pics.append({"id": m["id"], "level": c["difficulty"], "art_name": m.get("art_name", ""),
+                         "checked": m.get("checked", True),
+                         "thumb": _thumb(os.path.join(GALLERY_DIR, m["id"], c["difficulty"] + ".jpg")),
+                         "box": [round(100 * v / n, 1) for v in (x, y, w, h)]})
+    pics.sort(key=lambda p: (LEVEL_ORDER.index(p["level"]) if p["level"] in LEVEL_ORDER else 9, not p["checked"]))
+    return jsonify(label=label, pictures=pics)
+
+
+@app.get("/api/gallery/<gid>")
+def gallery_get(gid):
+    """一題的內容：A 的筆畫，以及和 /api/hide 一樣格式的圖。
+    ?level=easy：選的是這一張；其他難度從同一個謎底、同一幅畫的題目補上（遊戲每個難度都要有一張）。"""
+    m = _gallery_meta(gid)
+    if not m:
+        abort(404, "圖庫裡沒有這一題")
+    level = request.args.get("level")
+    mine = {c["difficulty"]: (gid, c) for c in m["candidates"]
+            if os.path.exists(os.path.join(GALLERY_DIR, gid, c["difficulty"] + ".jpg"))}
+    if level and level not in mine:
+        abort(404, "這一題沒有這個難度的圖")
+    picked = {level: mine[level]} if level else dict(mine)
+    if level:
+        for lv in LEVEL_ORDER:                     # 先用同一題的，再找同一幅畫的其他題
+            if lv in picked:
+                continue
+            if lv in mine:
+                picked[lv] = mine[lv]
+                continue
+            for o in _gallery_all():
+                if o["label"] == m["label"] and o["strokes"] == m["strokes"]:
+                    c = next((c for c in o["candidates"] if c["difficulty"] == lv), None)
+                    if c:
+                        picked[lv] = (o["id"], c)
+                        break
+    cards = [dict(c, image=_data_url(os.path.join(GALLERY_DIR, g, c["difficulty"] + ".jpg")))
+             for lv, (g, c) in sorted(picked.items(), key=lambda kv: LEVEL_ORDER.index(kv[0]))]
+    return jsonify(strokes=m["strokes"], label=m["label"], art=m.get("art") or {"id": "none"}, level=level,
+                   puzzle={"engine": m.get("engine", "diffusion"), "label": m["label"], "ai": False,
+                           "art_name": m.get("art_name", ""), "seconds": 0, "from_gallery": gid,
+                           "candidates": cards})
 
 
 # ---------------------------------------------------------------- 共用排行榜

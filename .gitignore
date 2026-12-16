@@ -5,3 +5,5 @@ __pycache__/
 .env
 .hf-cache/
 *.env
+gallery_inbox/
+gallery_removed/

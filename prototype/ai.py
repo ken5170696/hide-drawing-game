@@ -41,11 +41,23 @@ _load_env_file()
 
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")   # fast; the bigger flash models were often overloaded (503)
+# at most one call every GEMINI_GAP seconds (free tier allows ~15 requests a minute); a busy (503) or
+# rate-limited (429) answer waits GEMINI_BACKOFF seconds and tries again
+GEMINI_GAP = float(os.environ.get("GEMINI_GAP", "4.5"))
+GEMINI_BACKOFF = (10, 20, 40)
+_gemini_gate = __import__("threading").Lock()
+_gemini_last = [0.0]
+# this process's Gemini requests (failed ones too) and tokens, for budgets; limited = a 429 that retrying
+# didn't fix (daily quota). OFF[0] = True turns the MLLM off for the rest of the run (offline rules).
+USAGE = {"calls": 0, "tokens": 0, "limited": False}
+OFF = [False]
 GEMINI_THINKING = os.environ.get("GEMINI_THINKING", "low")   # low = much faster; high = more careful
 _gemini = None
 
 
 def provider():
+    if OFF[0]:
+        return None
     if os.environ.get("GEMINI_API_KEY"):
         return "gemini"
     if (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
@@ -126,16 +138,27 @@ def _ask_json_gemini(system, content, schema, max_tokens):
                                          response_json_schema=schema,
                                          max_output_tokens=max(max_tokens, 8000),
                                          thinking_config=_gemini_thinking())
-    for attempt in range(3):
+    for attempt in range(len(GEMINI_BACKOFF) + 1):
+        with _gemini_gate:                           # keep under the per-minute limit, even with several threads
+            wait = _gemini_last[0] + GEMINI_GAP - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            _gemini_last[0] = time.time()
         try:
+            USAGE["calls"] += 1
             response = _gemini.models.generate_content(model=GEMINI_MODEL, contents=parts, config=config)
+            USAGE["tokens"] += getattr(getattr(response, "usage_metadata", None), "total_token_count", 0) or 0
             break
-        except Exception as e:                       # free tier: rate limits come back as 429
+        except Exception as e:                       # 429 = our per-minute limit, 503 = Google's servers busy
             code = getattr(e, "code", None)
-            print(f"[ai] gemini error {code}: {str(e)[:200]}")
-            if code in (429, 500, 503) and attempt < 2:
-                time.sleep(5 * (attempt + 1))
+            print(f"[ai] gemini error {code}: {str(e)[:120]}")
+            if code in (429, 500, 503) and attempt < len(GEMINI_BACKOFF):
+                time.sleep(GEMINI_BACKOFF[attempt])
                 continue
+            if code == 429:
+                USAGE["limited"] = True
+                OFF[0] = True
+                print("[ai] Gemini 額度用完（429），之後改用內建規則、不檢查")
             return None
     text = response.text
     try:
@@ -279,6 +302,30 @@ KNOWN = [
     (("鞋",), "a shoe", "玄關", "an entrance hall floor" + _S,
      "on the floor", (0, 0.3, 1, 1),
      ["an umbrella", "a bag", "a hat", "a potted plant", "a cat", "a doormat", "a box", "a ball"]),
+    (("冰淇淋", "冰淇淋"), "an ice cream cone", "海邊攤販", "a sunny beach snack stand counter with a striped awning" + _S,
+     "on the counter", (0, 0.3, 1, 1),
+     ["a soda bottle", "a beach ball", "a sun hat", "a pair of sunglasses", "a seashell", "a lemon", "a paper cup", "a starfish"]),
+    (("氣球",), "a round balloon on a string", "生日派對", "a birthday party room with streamers and a table" + _S,
+     "floating near the ceiling", (0, 0, 1, 0.75),
+     ["a gift box", "a birthday cake", "a party hat", "a teddy bear", "a cupcake", "a paper lantern", "a toy drum", "a candle"]),
+    (("雪人",), "a snowman", "雪地", "a snowy winter field with pine trees and snow drifts" + _S,
+     "standing on the snow", (0, 0.3, 1, 1),
+     ["a sled", "a pine tree", "a penguin", "a snowball pile", "a wooden fence", "a red mitten", "a rabbit", "a lantern"]),
+    (("飛機",), "a small airplane", "天空", "a wide blue sky with puffy clouds" + _S,
+     "flying in the sky", (0, 0, 1, 0.8),
+     ["a bird", "a kite", "a hot air balloon", "a cloud", "a paper plane", "a seagull", "a blimp", "a dragonfly"]),
+    (("燈泡",), "a light bulb", "工作室", "a cluttered workshop workbench with tools" + _S,
+     "on the workbench", (0, 0.3, 1, 1),
+     ["a hammer", "a screwdriver", "a paint can", "a coil of rope", "a small jar", "a pair of pliers", "a tape roll", "a brush"]),
+    (("時鐘", "鐘"), "a round wall clock", "客廳", "a cozy living room wall with picture frames and shelves" + _S,
+     "hanging on the wall", (0, 0, 1, 0.7),
+     ["a picture frame", "a round mirror", "a potted plant", "a plate on a shelf", "a lamp", "a book", "a vase", "a calendar"]),
+    (("眼鏡",), "a pair of glasses", "書桌", "a wooden study desk with papers and a lamp" + _S,
+     "lying on the desk", (0, 0.3, 1, 1),
+     ["a pencil", "a coffee mug", "a book", "an eraser", "a pair of scissors", "a stapler", "a small plant", "a notebook"]),
+    (("西瓜",), "a slice of watermelon", "野餐", "a picnic blanket on green grass in a park" + _S,
+     "on the picnic blanket", (0, 0.3, 1, 1),
+     ["an apple", "a sandwich", "a lemonade jar", "a basket", "a banana", "a strawberry", "a plate", "a ladybug"]),
     (("愛心", "心"), "a red heart shaped balloon", "遊樂園", "an amusement park with blue sky" + _S,
      "floating in the air", (0, 0, 1, 0.7),
      ["a round balloon", "an ice cream", "a teddy bear", "a ferris wheel cabin", "a kite", "a cotton candy", "a star balloon", "a flag"]),

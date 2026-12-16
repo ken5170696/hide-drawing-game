@@ -340,6 +340,24 @@ details > summary{cursor:pointer;font-family:var(--f-display);font-weight:700;fo
   .howto-icons i{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.gallery-btn{width:100%;margin-top:10px}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;max-height:min(60vh,520px);overflow:auto;padding:4px}
+.gallery-grid button{display:flex;flex-direction:column;gap:4px;padding:6px;border:2px solid var(--line);border-radius:12px;background:var(--sheet);color:var(--ink);cursor:pointer;font:inherit;text-align:left}
+.gallery-grid button:hover,.gallery-grid button:focus-visible{outline:3px solid #f2c94c;outline-offset:1px}
+.gallery-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.gallery-grid b{font-size:18px}
+.gallery-grid small{opacity:.7}
+.gallery-note{margin:0 0 10px;opacity:.75}
+.gallery-grid .draw{background:#fff;object-fit:contain;padding:6px;box-sizing:border-box}
+.gallery-pics{max-height:min(62vh,560px);overflow:auto;padding:4px}
+.gallery-pics h3{margin:14px 0 6px;font-size:18px;display:flex;align-items:center;gap:8px}
+.gallery-pics h3:first-child{margin-top:0}
+.gallery-pics .gallery-grid{max-height:none;overflow:visible;padding:0}
+.gallery-pic{position:relative;aspect-ratio:1;flex:none;line-height:0}
+.gallery-pic img{height:100%}
+.gallery-pic i{position:absolute;border:3px solid #e74c3c;border-radius:6px;pointer-events:none;display:none}
+.gallery-pics.peek .gallery-pic i{display:block}
+.gallery-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter><filter id="rough-s"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.6"/></filter></defs><symbol id="i-pencil" viewBox="0 0 48 48"><path d="M9 37 L30 13 L37 20 L15 43 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M9 37 L30 13 L37 20 L15 43 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 37 L7 45 L15 43" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M26 17.5 L33 24.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 13 L33 10 Q35 8.5 37 10.5 L39.5 13 Q41 15 39.5 17 L37 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-wand" viewBox="0 0 48 48"><path d="M34 5 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="#B79AD9" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 42 L27 23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 5 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 12 v5 M9.5 14.5 h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 32 v4 M38 34 h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-frame" viewBox="0 0 48 48"><path d="M7 10 H41 V38 H7 Z" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M30.5 17 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#F0C060"/><path d="M7 10 H41 V38 H7 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 33 L20 22 L26 29 L30 25 L37 33" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 8 L43 8 L43 40 L5 40 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-search" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 16 Q16 12.5 20 12.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-trophy" viewBox="0 0 48 48"><path d="M14 8 H34 V18 C34 26 28 30 24 30 C20 30 14 26 14 18 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M14 8 H34 V18 C34 26 28 30 24 30 C20 30 14 26 14 18 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 12 C7 12 7 21 15 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 12 C41 12 41 21 33 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 30 V36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 41 H32 L30 36 H18 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-gear" viewBox="0 0 48 48"><path d="M38.6 20.4 L42.8 21.4 L42.8 26.6 L38.6 27.6 L36.9 31.7 L39.2 35.4 L35.4 39.2 L31.7 36.9 L27.6 38.6 L26.6 42.8 L21.4 42.8 L20.4 38.6 L16.3 36.9 L12.6 39.2 L8.8 35.4 L11.1 31.7 L9.4 27.6 L5.2 26.6 L5.2 21.4 L9.4 20.4 L11.1 16.3 L8.8 12.6 L12.6 8.8 L16.3 11.1 L20.4 9.4 L21.4 5.2 L26.6 5.2 L27.6 9.4 L31.7 11.1 L35.4 8.8 L39.2 12.6 L36.9 16.3Z" fill="#A9B4C8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M38.6 20.4 L42.8 21.4 L42.8 26.6 L38.6 27.6 L36.9 31.7 L39.2 35.4 L35.4 39.2 L31.7 36.9 L27.6 38.6 L26.6 42.8 L21.4 42.8 L20.4 38.6 L16.3 36.9 L12.6 39.2 L8.8 35.4 L11.1 31.7 L9.4 27.6 L5.2 26.6 L5.2 21.4 L9.4 20.4 L11.1 16.3 L8.8 12.6 L12.6 8.8 L16.3 11.1 L20.4 9.4 L21.4 5.2 L26.6 5.2 L27.6 9.4 L31.7 11.1 L35.4 8.8 L39.2 12.6 L36.9 16.3Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 18 a6 6 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-palette" viewBox="0 0 48 48"><path d="M24 7 C12 7 6 15 6 24 C6 34 14 41 24 41 C28 41 29 38 27 35 C25 32 27 29 31 29 H35 C39 29 42 26 42 21 C42 12 34 7 24 7Z" fill="#F4E4C4" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M15 20 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#E8806C"/><path d="M23 14 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#F0C060"/><path d="M32 17 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#7FA3DB"/><path d="M15 30 m-3.2 0 a3.2 3.2 0 1 0 6.4 0 a3.2 3.2 0 1 0 -6.4 0" fill="#9CC49A"/><path d="M24 7 C12 7 6 15 6 24 C6 34 14 41 24 41 C28 41 29 38 27 35 C25 32 27 29 31 29 H35 C39 29 42 26 42 21 C42 12 34 7 24 7Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-swords" viewBox="0 0 48 48"><path d="M9 9 L33 33 L36 30 L12 6Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M39 9 L15 33 L12 30 L36 6Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 8 L32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 8 L16 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 37 L37 27" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 27 L21 37" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 33 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 33 L8 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-signal" viewBox="0 0 48 48"><path d="M24 34 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 34 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 26 Q24 19 32 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20 Q24 8 38 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 14 Q24 -2 44 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-heart" viewBox="0 0 48 48"><path d="M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 41 C14 34 6 27 6 18 C6 11 11 7 16 7 C20 7 23 10 24 13 C25 10 28 7 32 7 C37 7 42 11 42 18 C42 27 34 34 24 41Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 17 Q13 12 17 11.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-bubble" viewBox="0 0 48 48"><path d="M8 10 H40 V32 H22 L13 40 V32 H8 Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 10 H40 V32 H22 L13 40 V32 H8 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 18 Q20 14 24 14 Q28 14 28 18 Q28 21 24 22 V24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 28 v.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eraser" viewBox="0 0 48 48"><path d="M8 30 L24 14 L36 26 L22 40 H14 Z" fill="#F2A7B8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M8 30 L24 14 L36 26 L22 40 H14 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 22 L28 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 40 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-undo" viewBox="0 0 48 48"><path d="M14 20 H30 C36 20 40 24 40 30 C40 36 36 40 30 40 H20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 12 L12 20 L20 28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-trash" viewBox="0 0 48 48"><path d="M12 14 H36 L33 42 H15 Z" fill="#C8C2D8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 14 H36 L33 42 H15 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 14 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14 V9 H29 V14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 21 L21 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 21 L27 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eye" viewBox="0 0 48 48"><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 24 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="#2B2A4C"/><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-eyeoff" viewBox="0 0 48 48"><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="#C8C2D8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M4 24 C10 13 17 10 24 10 C31 10 38 13 44 24 C38 35 31 38 24 38 C17 38 10 35 4 24Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 24 m-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 40 L40 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-refresh" viewBox="0 0 48 48"><path d="M38 20 C35 12 29 8 23 8 C14 8 8 15 8 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 28 C13 36 19 40 25 40 C34 40 40 33 40 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 10 V20 H28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 38 V28 H20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-check" viewBox="0 0 48 48"><path d="M24 5 a19 19 0 1 0 0.1 0Z" fill="#9CC49A" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M13 25 L21 33 L36 15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pass" viewBox="0 0 48 48"><path d="M12 6 H30 V42 H12 Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 6 H30 V42 H12 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 36 H24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 24 H45" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 19 L45 24 L40 29" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-target" viewBox="0 0 48 48"><path d="M24 6 a18 18 0 1 0 0.1 0Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 6 a18 18 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 13 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 20 a4 4 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-bulb" viewBox="0 0 48 48"><path d="M24 5 C15 5 10 12 10 19 C10 25 15 28 17 33 H31 C33 28 38 25 38 19 C38 12 33 5 24 5Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24 5 C15 5 10 12 10 19 C10 25 15 28 17 33 H31 C33 28 38 25 38 19 C38 12 33 5 24 5Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 38 H30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 43 H28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 18 Q21 13 26 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-crown" viewBox="0 0 48 48"><path d="M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M7 36 L5 13 L16 23 L24 9 L32 23 L43 13 L41 36 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 42 H40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-star" viewBox="0 0 48 48"><path d="M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M24.0 6.0 L29.0 18.1 L42.1 19.1 L32.1 27.6 L35.2 40.4 L24.0 33.5 L12.8 40.4 L15.9 27.6 L5.9 19.1 L19.0 18.1Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-close" viewBox="0 0 48 48"><path d="M12 12 L36 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 12 L12 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-play" viewBox="0 0 48 48"><path d="M14 8 L40 24 L14 40 Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M14 8 L40 24 L14 40 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-brush" viewBox="0 0 48 48"><path d="M30 6 L42 18 L26 30 L18 22 Z" fill="#B79AD9" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M30 6 L42 18 L26 30 L18 22 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 22 C11 22 9 28 9 33 C9 37 7 39 5 41 C14 42 22 39 23 34 C24 31 25 30 26 30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 12 L36 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-hourglass" viewBox="0 0 48 48"><path d="M16 24 L12 38 H36 L32 24Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 6 H36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 42 H36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6 C14 16 22 20 24 24 C26 20 34 16 34 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 42 C14 32 22 28 24 24 C26 28 34 32 34 42" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-sparkle" viewBox="0 0 48 48"><path d="M44.0 24.0 L28.9 28.9 L24.0 44.0 L19.1 28.9 L4.0 24.0 L19.1 19.1 L24.0 4.0 L28.9 19.1Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M44.0 24.0 L28.9 28.9 L24.0 44.0 L19.1 28.9 L4.0 24.0 L19.1 19.1 L24.0 4.0 L28.9 19.1Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M38 8 v6 M35 11 h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 36 v5 M7.5 38.5 h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-rain" viewBox="0 0 48 48"><path d="M12 28 C6 28 5 20 11 18 C11 11 19 8 24 12 C27 7 37 8 37 16 C43 16 44 28 36 28 Z" fill="#A9B4C8" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 28 C6 28 5 20 11 18 C11 11 19 8 24 12 C27 7 37 8 37 16 C43 16 44 28 36 28 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 34 L14 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 34 L23 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 34 L32 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-zoomin" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 20 H25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 15 V25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-zoomout" viewBox="0 0 48 48"><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="#7FA3DB" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M20 9 a11 11 0 1 0 0.1 0Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28.5 28.5 L40 40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 20 H25" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-back" viewBox="0 0 48 48"><path d="M40 24 H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14 L9 24 L19 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-flag" viewBox="0 0 48 48"><path d="M12 8 H38 L32 17 L38 26 H12 Z" fill="#E8806C" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M12 8 H38 L32 17 L38 26 H12 Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 6 V44" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-o" viewBox="0 0 48 48"><path d="M24 9 C14 8 8 15 9 25 C10 34 17 40 26 38 C35 36 40 28 38 19 C36 12 30 9 22 11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-x" viewBox="0 0 48 48"><path d="M11 10 C19 19 27 28 38 39" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 10 C29 18 20 28 10 38" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-pen" viewBox="0 0 48 48"><path d="M10 38 L32 16 L36 20 L14 42Z" fill="#F0C060" fill-opacity=".85" transform="translate(2.2 2.6)"/><path d="M10 38 L32 16 L36 20 L14 42Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 38 L8 44 L14 42" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 8 L40 14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
@@ -424,6 +442,7 @@ details > summary{cursor:pointer;font-family:var(--f-display);font-weight:700;fo
         <div id="prints" hidden></div>
       </div>
       <button class="btn primary huge" id="goGen">交給 AI 藏起來</button>
+      <button class="btn gallery-btn" id="galleryBtn" type="button" hidden>不想等？從圖庫挑一題</button>
     </div>
   </section>
 
@@ -524,6 +543,17 @@ details > summary{cursor:pointer;font-family:var(--f-display);font-weight:700;fo
     </aside>
   </section>
 
+  <dialog class="dlg" id="galleryDlg" aria-labelledby="galleryTitle" style="width:min(820px,calc(100vw - 24px))">
+    <div class="dlg-head"><h2 id="galleryTitle">圖庫</h2><button class="icon-btn" id="galleryClose" aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <p class="gallery-note">本地模型預先畫好的題目，選了馬上就能玩。謎底只有出題的人看得到，別讓對手偷看！</p>
+    <div class="gallery-bar" id="galleryBar" hidden>
+      <button class="btn small" id="galleryBack" type="button">← 換一個題目</button>
+      <b id="gallerySubject"></b>
+      <label style="margin-left:auto"><input type="checkbox" id="galleryPeek"> 偷看答案</label>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="gallery-pics" id="galleryPics" hidden></div>
+  </dialog>
   <dialog class="dlg" id="setDlg" aria-labelledby="setTitle">
     <div class="dlg-head"><h2 id="setTitle"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>設定</h2><button class="icon-btn" id="setClose" aria-label="關閉"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <div class="keybox" id="keybox">
@@ -572,7 +602,7 @@ const LEVELS = [
 ];
 /* each player has a slot (their drawing and their pictures); S.strokes etc. always mean the active slot */
 const SLOT_KEYS = ["strokes", "isExample", "style", "orig", "variants", "chosen", "genArt", "genFor", "drawingVersion", "art", "what", "customStyle"];
-const newSlot = idx => ({ idx, strokes: [], isExample: false, style: null, orig: null, variants: [], chosen: null, genArt: null, genFor: "", drawingVersion: 0, art: "none", what: "", customStyle: "" });
+const newSlot = idx => ({ idx, strokes: [], isExample: false, style: null, orig: null, variants: [], chosen: null, genArt: null, genFor: "", drawingVersion: 0, art: "none", what: "", customStyle: "", galleryPick: null, galleryLevel: null });
 const S = { stage: "draw", color: PALETTE[0][1], width: 4, erase: false, b: null,
   slots: [newSlot(0), newSlot(1)], netNames: ["", ""], mode: "single", setter: 0, plan: [], planAt: 0, prevStage: "draw", battle: [] };
 S.cur = S.slots[0];
@@ -846,7 +876,9 @@ LOCAL.probe = async () => {
     const r = await fetch(LOCAL.base() + "/api/bridge", { signal: timeoutSignal(2500) });
     const j = await r.json();
     LOCAL.ok = !!j.ok; LOCAL.engine = j.engine || ""; LOCAL.ai = !!j.ai; LOCAL.diffusion = !!j.diffusion; LOCAL.error = "";
-  } catch (e) { LOCAL.ok = false; LOCAL.error = "連不上"; }
+    LOCAL.gallery = j.gallery || 0;
+  } catch (e) { LOCAL.ok = false; LOCAL.error = "連不上"; LOCAL.gallery = 0; }
+  syncGalleryBtn();
   renderLocalStatus(); if (typeof updatePill === "function") updatePill();
   if (typeof renderNetPanel === "function") renderNetPanel();
   return LOCAL.ok;
@@ -874,6 +906,76 @@ LOCAL.hide = async (G, signal) => {
   if (!Array.isArray(j.candidates) || !j.candidates.length) throw { code: "local_error", message: "沒有圖片" };
   return j;
 };
+/* ---------- pre-made puzzles from the server's gallery (no waiting) ---------- */
+function syncGalleryBtn() { const b = $("#galleryBtn"); if (b) b.hidden = !(LOCAL.ok && LOCAL.gallery > 0); }
+/* 圖庫：先挑題目（看得到題目的畫），再從這個題目的圖裡挑一張（照難度分開，標註畫風） */
+async function openGallery() {
+  const grid = $("#galleryGrid");
+  $("#galleryBar").hidden = true; $("#galleryPics").hidden = true; grid.hidden = false;
+  $("#galleryTitle").textContent = "圖庫：挑一個題目";
+  grid.replaceChildren(el("p", { text: "讀取中…" }));
+  if (!$("#galleryDlg").open) $("#galleryDlg").showModal();
+  let items = [];
+  try { items = (await (await fetch(LOCAL.base() + "/api/gallery", { signal: timeoutSignal(15000) })).json()).items || []; }
+  catch (e) { grid.replaceChildren(el("p", { text: "圖庫讀不到，請確認本地伺服器有開。" })); return; }
+  if (!items.length) { grid.replaceChildren(el("p", { text: "圖庫還是空的。" })); return; }
+  grid.replaceChildren(...items.map(it => {
+    const lv = LEVELS.filter(L => it.levels?.[L.id]).map(L => `${L.name} ${it.levels[L.id]}`).join("・");
+    const b = el("button", { type: "button" }, el("img", { class: "draw", src: it.drawing, alt: "" }), el("b", { text: it.label }),
+      el("small", { text: `${it.count} 張圖（${lv}）` }));
+    b.onclick = () => openGallerySubject(it.label);
+    return b;
+  }));
+}
+async function openGallerySubject(label) {
+  const pics = $("#galleryPics");
+  $("#galleryGrid").hidden = true; pics.hidden = false; $("#galleryBar").hidden = false;
+  $("#gallerySubject").textContent = label; $("#galleryTitle").textContent = "圖庫：挑一張圖";
+  pics.classList.toggle("peek", $("#galleryPeek").checked);
+  pics.replaceChildren(el("p", { text: "讀取中…" }));
+  let list = [];
+  try { list = (await (await fetch(LOCAL.base() + "/api/gallery/subject?label=" + encodeURIComponent(label), { signal: timeoutSignal(30000) })).json()).pictures || []; }
+  catch (e) { pics.replaceChildren(el("p", { text: "讀不到這個題目的圖。" })); return; }
+  const parts = [];
+  for (const L of LEVELS) {
+    const mine = list.filter(p => p.level === L.id); if (!mine.length) continue;
+    const meter = el("span", { class: "meter" }); for (let k = 0; k < 3; k++) meter.append(el("i", { class: k < L.dots ? "f" : "" }));
+    parts.push(el("h3", {}, L.name, meter, el("small", { class: "muted", text: `${mine.length} 張` })));
+    parts.push(el("div", { class: "gallery-grid" }, ...mine.map(p => {
+      const ring = el("i"); Object.assign(ring.style, { left: p.box[0] + "%", top: p.box[1] + "%", width: p.box[2] + "%", height: p.box[3] + "%" });
+      const b = el("button", { type: "button" }, el("div", { class: "gallery-pic" }, el("img", { src: p.thumb, alt: "" }), ring),
+        el("small", { text: p.art_name || "不指定畫風" }));
+      b.onclick = () => pickFromGallery(p.id, p.level, b);
+      return b;
+    })));
+  }
+  pics.replaceChildren(...(parts.length ? parts : [el("p", { text: "這個題目沒有圖。" })]));
+}
+async function pickFromGallery(id, level, btn) {
+  btn.disabled = true;
+  let j;
+  try { const r = await fetch(LOCAL.base() + "/api/gallery/" + encodeURIComponent(id) + "?level=" + level, { signal: timeoutSignal(30000) }); if (!r.ok) throw 0; j = await r.json(); }
+  catch (e) { btn.disabled = false; btn.lastChild.textContent = "讀取失敗，再按一次"; return; }
+  const k = PS / 512;
+  S.strokes = (j.strokes || []).map(s => ({ c: s.color || "#333333", w: (s.width || 4) * k, p: s.points.map(q => [q[0] * k, q[1] * k]) }));
+  S.isExample = false; $("#exampleNote").hidden = true;
+  S.what = j.label || ""; S.art = ART[j.art?.id] ? j.art.id : "none";
+  if (S.art === "custom") S.customStyle = j.art.name || "";
+  syncDrawUI(); drawingChanged();
+  const G = S.cur; G.galleryPick = j.puzzle; G.galleryLevel = level;
+  $("#galleryDlg").close();
+  await startGeneration(G);
+  next();
+  // nothing to wait for: skip the OOXX page unless another player's pictures are still being made
+  if (S.stage === "wait" && !$("#waitGo").disabled && S.slots.every(G => !G.variants.length || slotReady(G))) next();
+}
+/* the picture was already chosen in the gallery: the pick page takes it without asking (once) */
+function galleryChosen(G, peek = false) {
+  const lv = G.galleryLevel; if (!lv) return null;
+  if (!peek) G.galleryLevel = null;
+  const v = G.variants[LEVELS.findIndex(L => L.id === lv)];
+  return v?.status === "ready" ? v : null;
+}
 const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej({ code: "local_error", message: "圖片讀不出來" }); im.src = src; });
 /* a square picture from the model, laid into the 1200×900 scene; the answer mask is A's placed strokes */
 async function localVariant(c, data) {
@@ -910,7 +1012,8 @@ async function localVariant(c, data) {
     things: 0, theme: c.scene_zh || (diff ? "本地模型的場景" : "你的筆觸拼成的塗鴉森林"), objects: [], artName: data.art_name || "",
     areaK: diff ? 1.6 : 3, source: diff ? "本地・擴散模型" : "本地・筆觸拼貼",
     info: (diff ? how[1] : "原型的筆觸拼貼：用你的線條碎片當背景。") +
-      (c.weak ? " 這張的形狀可能不太明顯，可以重新生成。" : "") + (data.seconds ? ` 花了 ${Math.round(data.seconds)} 秒。` : ""),
+      (c.weak ? " 這張的形狀可能不太明顯，可以重新生成。" : "") + (data.seconds ? ` 花了 ${Math.round(data.seconds)} 秒。` : "") +
+      (data.from_gallery ? " 這題來自預先畫好的圖庫。" : ""),
   };
 }
 
@@ -1377,6 +1480,8 @@ async function startGeneration(G = S.cur, force = false) {
     if (S.stage === "pick") S.variants.forEach((v, i) => { if (v?.status === "working") renderCard(i); });
     if (S.stage === "wait") renderWait();
   }, 1000);
+  if (G.galleryPick) return generateLocal(G, LEVELS.map((_, i) => i), spots);   // picked from the gallery: no generating
+  G.galleryLevel = null;                                     // a new drawing: the gallery choice no longer applies
   if (wantLocal() && (!LOCAL.ok || Date.now() - LOCAL.checkedAt > 20000)) await LOCAL.probe();
   if (wantLocal() && LOCAL.ok) return generateLocal(G, LEVELS.map((_, i) => i), spots);
   const note = wantLocal() && SET.engine === "local" ? "本地模型連不上，改用備案。" : "";
@@ -1391,7 +1496,8 @@ async function generateLocal(G, idxs, spots) {
   const ctl = new AbortController(), started = Date.now();
   idxs.forEach(i => { G.variants[i] = { level: LEVELS[i].id, status: "working", ctl, started, usingLocal: true, note: "", cell: null }; refreshSlot(G, i); });
   let data = null, err = null;
-  try { data = await LOCAL.hide(G, ctl.signal); } catch (e) { err = e; }
+  const pick = G.galleryPick; G.galleryPick = null;          // only the first time: 換一張 generates a new one
+  try { data = pick || await LOCAL.hide(G, ctl.signal); } catch (e) { err = e; }
   for (const i of idxs) {
     const v = G.variants[i]; if (!v || v.ctl !== ctl) continue;
     const c = data?.candidates.find(c => c.difficulty === LEVELS[i].id);
@@ -1725,8 +1831,12 @@ function runStep() {
   const st = S.plan[S.planAt];
   if (st.t === "draw") { S.cur = S.slots[st.p]; syncDrawUI(); setStage("draw"); }
   else if (st.t === "wait") { if (st.ps.every(i => slotReady(S.slots[i]))) return next(); setStage("wait"); }
-  else if (st.t === "handoff") showHandoff(st);
-  else if (st.t === "pick") { S.cur = S.slots[st.p]; setStage("pick"); }
+  else if (st.t === "handoff") {
+    const nx = S.plan[S.planAt + 1];                         // "hand over to pick" with nothing left to pick: skip it
+    if (nx?.t === "pick" && nx.p === st.p && galleryChosen(S.slots[nx.p], true)) return next();
+    showHandoff(st);
+  }
+  else if (st.t === "pick") { S.cur = S.slots[st.p]; const v = galleryChosen(S.cur); if (v) { S.chosen = v; return next(); } setStage("pick"); }
   else if (st.t === "seek") {
     S.cur = S.slots[st.setter]; S.guesser = st.guesser;
     $("#seekHelp").textContent = `把${nameOf(st.setter)}畫的東西圈出來！圈太大不算。`;
@@ -1799,7 +1909,7 @@ function renderWait() {
         const t = s === "ready" ? "好了" : s === "failed" ? "沒成功" : `${Math.round((Date.now() - (v?.started || Date.now())) / 1000)}s`;
         return el("span", { class: "lvl " + s }, s === "working" ? el("i") : null, el("span", { text: `${L.name}・${t}` }));
       })),
-      el("span", { class: "note", text: local ? "大約要 4–5 分鐘" : "" }));
+      el("span", { class: "note", text: local ? "大約要 5–10 分鐘，不想等可以回上一頁從圖庫挑" : "" }));
   }), ...(S.mode === "net" ? [(o => el("div", { class: "prow" }, el("h3", { text: `${o?.name || "對手"}那邊` }),
       el("span", { class: "note", text: o ? (o.online ? `現在：${o.status || "連線中"}` : "斷線了") : "還沒加入房間" })))(oppInfo())] : []));
   const done = G => !slotWorking(G) || G.variants.some(v => v?.status === "ready");
@@ -2157,6 +2267,10 @@ $("#localTest").onclick = () => { const s = $("#localStatus"); s.className = "st
 $("#startBtn").onclick = () => { S.home = false; runStep(); };
 $("#homeBtn").onclick = () => { S.home = true; setStage("home"); };
 $("#setBtn").onclick = () => $("#setDlg").showModal();
+$("#galleryBtn").onclick = () => openGallery();
+$("#galleryClose").onclick = () => $("#galleryDlg").close();
+$("#galleryBack").onclick = () => openGallery();
+$("#galleryPeek").onchange = e => $("#galleryPics").classList.toggle("peek", e.target.checked);
 $("#setClose").onclick = () => $("#setDlg").close();
 S.home = true;
 buildTools();

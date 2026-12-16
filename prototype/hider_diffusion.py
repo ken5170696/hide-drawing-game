@@ -97,6 +97,7 @@ CROP_ANSWER = 200           # the answer's crop keeps more scene than other thin
 # (control scale, stop following the outline at this fraction): firm enough that A's shape survives
 OBJ_CONTROL = {"easy": (1.1, 0.8), "medium": (1.05, 0.8), "hard": (1.05, 0.8)}
 OBJ_RETRY = (1.3, 0.9)      # extra round when no candidate shows the object
+OBJ_EXTRA = 3               # with the MLLM: draw up to this many more until one passes its check
 CAMO = ", colored like the things around it"   # muted / low contrast made it the one uncolored thing
 # other things in the scene: more of them = harder to tell which one is A's drawing
 # things named in the scene prompt: the same few for every difficulty. Longer lists (7, 10) turned the
@@ -543,22 +544,35 @@ def generate_objects(strokes, seed, scene):
             print(f"[hider] check: seen={r['recognizable']} size={r['size_fits']} blends={r['blends']} {r['note']}")
         return r
 
+    def passed(c):                                   # the MLLM looked: seen whole, sensible size
+        return bool(c.get("check")) and c["check"]["recognizable"] and c["check"]["size_fits"]
+
     def obj_ok(c):
-        if c.get("check"):                           # the MLLM looked: seen whole, sensible size
-            return c["check"]["recognizable"] and c["check"]["size_fits"]
-        return c["score"]["presence"] >= OBJ_MIN_PRESENCE
+        if c.get("check"):
+            return passed(c)
+        return c["score"]["presence"] >= OBJ_MIN_PRESENCE          # no MLLM answer: A's outline score
 
-    def rank(c):
+    def rank(c):                                     # a candidate the MLLM passed beats one it never saw
         blends = c["check"]["blends"] if c.get("check") else 0
-        return obj_ok(c), blends, c["score"]["presence"]
+        return passed(c), obj_ok(c), blends, c["score"]["presence"]
 
+    checking = ai.enabled()
     chosen = {}
     for diff in doodle.DIFFICULTIES:
         pool = [obj_candidate(diff, n) for n in range(OBJ_CANDIDATES)]
-        if not any(obj_ok(c) for c in pool):                         # object didn't come out: hold harder
+        if checking and not any(passed(c) for c in pool):
+            for c in pool:                           # the MLLM was busy (503) for some: ask once more
+                if not c.get("check"):
+                    c["check"] = check(c["image"], c["box"])
+            extra = 0
+            while ai.enabled() and not any(passed(c) for c in pool) and extra < OBJ_EXTRA:
+                pool.append(obj_candidate(diff, len(pool), OBJ_RETRY if extra % 2 else None))
+                extra += 1
+        elif not any(obj_ok(c) for c in pool):                       # object didn't come out: hold harder
             pool.append(obj_candidate(diff, len(pool), OBJ_RETRY))
         c = max(pool, key=rank)
         c["weak"] = not obj_ok(c)
+        c["verified"] = passed(c)
         chosen[diff] = c
     for diff in ("medium", "hard"):                  # a neighbour over one corner, like the page's pictures
         chosen[diff]["image"] = cover(chosen[diff]["image"], chosen[diff]["box"],
@@ -567,6 +581,6 @@ def generate_objects(strokes, seed, scene):
     def result(d, c):
         return (c["image"], c["box"], {"engine": "diffusion", "mode": MODES[d], "scene_zh": scene["scene_zh"],
                                        "object_en": scene["object_en"], "score": c["score"],
-                                       "weak": c["weak"], "placed": c["placed"]})
+                                       "weak": c["weak"], "verified": c["verified"], "placed": c["placed"]})
 
     return {d: result(d, chosen[d]) for d in doodle.DIFFICULTIES}, []
