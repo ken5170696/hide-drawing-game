@@ -1584,7 +1584,9 @@ const PRESETS = [
 ];
 function startSeek() {
   const v = S.chosen;
-  S.b = { qLeft: 5, tries: 3, wrong: 0, asked: new Set(), log: [], poly: null, done: false, zoom: 1, pan: false };
+  /* coming back from the home screen ("繼續遊戲") re-runs this step: keep the round that is already going */
+  if (S.b && S.b.v === v && S.b.plan === S.plan && S.b.at === S.planAt) { renderSeekPanel(); setStage("seek"); return; }
+  S.b = { qLeft: 5, tries: 3, wrong: 0, asked: new Set(), log: [], poly: null, done: false, zoom: 1, pan: false, v, plan: S.plan, at: S.planAt };
   sctx.drawImage(v.canvas, 0, 0);
   lctx.clearRect(0, 0, W, H);
   [...$("#stagebox").querySelectorAll(".ring")].forEach(n => n.remove());
@@ -1663,6 +1665,7 @@ $("#askForm").addEventListener("submit", e => { e.preventDefault(); const q = $(
 
 /* lasso */
 function lassoPt(e) { const r = lasso.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+function segDist(x, y, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L)) : 0; return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); }
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
 function inPoly(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; } return c; }
 function drawLasso(closed) {
@@ -1690,15 +1693,17 @@ $("#confirmLasso").onclick = () => judge();
 function toast(msg, kind = "") { const t = $("#toast"); t.textContent = msg; t.className = "toast " + kind; t.hidden = false; }
 function judge() {
   const b = S.b, v = S.chosen, p = b.poly, o = v.rend; if (!p || b.done) return;
+  /* forgiving: a mask pixel just outside the line (within TOL px) still counts as circled */
+  const TOL = 22, nearEdge = (x, y) => { for (let a = 0, b = p.length - 1; a < p.length; b = a++) if (segDist(x, y, p[b], p[a]) < TOL) return true; return false; };
   let tot = 0, hit = 0;
-  for (let j = 0; j < o.h; j += 2) for (let i = 0; i < o.w; i += 2) if (o.mask[j * o.w + i] > 40) { tot++; if (inPoly(v.hide.x + i, v.hide.y + j, p)) hit++; }
-  const cover = tot ? hit / tot : 0, area = polyArea(p), limit = Math.max(o.w * o.h * (v.areaK || 3), 9000);
+  for (let j = 0; j < o.h; j += 3) for (let i = 0; i < o.w; i += 3) if (o.mask[j * o.w + i] > 40) { tot++; const x = v.hide.x + i, y = v.hide.y + j; if (inPoly(x, y, p) || nearEdge(x, y)) hit++; }
+  const cover = tot ? hit / tot : 0, area = polyArea(p), limit = Math.max(o.w * o.h * (v.areaK || 3) * 1.5, 14000);
   $("#confirmBox").hidden = true;
-  if (cover >= .6 && area <= limit) return finish(true);
+  if (cover >= .45 && area <= limit) return finish(true);
   b.tries--; b.wrong++;
   const cen = p.reduce((a, q) => [a[0] + q[0] / p.length, a[1] + q[1] / p.length], [0, 0]);
   let msg;
-  if (cover >= .6) msg = "有圈到，但範圍太大了。請圈得剛好一點。";
+  if (cover >= .45) msg = "有圈到，但範圍太大了。請圈得剛好一點。";
   else if (cover > .15) msg = "只圈到一部分，再把整個圈起來。";
   else msg = dist(cen, [v.hide.x + o.w / 2, v.hide.y + o.h / 2]) < 260 ? "不是這裡，不過很接近了。" : "不是這裡。";
   renderSeekPanel();
