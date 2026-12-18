@@ -21,6 +21,7 @@ Stable Diffusion 1.5 + QR Code Monster ControlNet（有 NVIDIA 顯示卡時）�
 環境變數（可不設）：
   HIDER=lite|diffusion|auto   和原型相同，預設 auto（有 CUDA 就用擴散模型）
   ANTHROPIC_API_KEY           有設時，原型會用 Claude 辨識、規劃與自我檢查
+  REVIEW=0                    網頁沒指定時，預設跳過 MLLM 審查（每張圖的檢查與盲找），出圖比較快
   PORT                        預設 5000
   GAME_DIR                    index.html 所在資料夾，預設 ./game
 """
@@ -35,7 +36,7 @@ import socket
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "prototype"))
@@ -73,8 +74,8 @@ def game():
 @app.get("/api/bridge")
 def bridge_status():
     eng = proto.engine().__name__.replace("hider_", "")
-    return jsonify(ok=True, engine=eng, diffusion=hider_diffusion.available(), ai=ai.enabled(), version=1,
-                   gallery=len(gallery_ids()))
+    return jsonify(ok=True, engine=eng, diffusion=hider_diffusion.available(), ai=ai.enabled(), version=2,
+                   gallery=len(gallery_ids()), jobs=True, review=REVIEW_DEFAULT)
 
 
 def png_data_url(img):
@@ -108,16 +109,42 @@ def hide():
     out, req = make_puzzle(body)
     if out["engine"] == "diffusion" and GALLERY_SAVE:      # 擴散模型的成品自動收進圖庫
         try:
-            out["gallery_id"] = gallery_save(req, out)
+            out["gallery_id"] = gallery_save(req, out, checked=not (out["ai"] and not out["review"]))
         except OSError as e:
             print(f"[gallery] 存檔失敗：{e}")
     return jsonify(out)
 
 
-def make_puzzle(body):
-    """網頁 /api/hide 和預先生成圖庫（make_gallery.py）共用。回傳 (回應, 整理過的請求)。"""
+REVIEW_DEFAULT = os.environ.get("REVIEW", "1") != "0"   # MLLM 審查（看每張圖、盲找）的預設值
+
+
+def make_card(d, img, box, meta):
+    check = meta.get("check") or {"verdict": "unchecked"}
+    return {
+        "difficulty": d,
+        "image": png_data_url(img),
+        "size": img.size[0],
+        "box": [int(v) for v in box],
+        "placed": [{"points": [[round(p[0], 1), round(p[1], 1)] for p in s["points"]],
+                    "width": round(float(s.get("width", 4)), 2)} for s in meta.get("placed", [])],
+        "weak": bool(meta.get("weak", False)),
+        "verified": bool(meta.get("verified", False)),
+        "verdict": check.get("verdict", "unchecked"),
+        "scene_zh": meta.get("scene_zh", ""),
+        "mode": meta.get("mode", "shape"),
+    }
+
+
+def make_puzzle(body, on_card=None, on_start=None):
+    """網頁 /api/hide、/api/hide/start 和預先生成圖庫（make_gallery.py）共用。回傳 (回應, 整理過的請求)。
+
+    on_card(card)：某個難度一做好就呼叫（不用等三張都好）。on_start(info)：知道謎底和引擎後呼叫。
+    body["review"] = false 時跳過 MLLM 審查（每張圖的檢查與盲找），出圖比較快。"""
     t0 = time.time()
     strokes = clean_strokes(body.get("strokes"))
+    review = body.get("review")
+    review = REVIEW_DEFAULT if review is None else bool(review)
+    ai.set_review(review)
     doodle_png = calibrate.png_bytes(doodle.render_plain(strokes))
     label = (body.get("label") or "").strip()[:30]
     if not label and ai.enabled():
@@ -130,39 +157,104 @@ def make_puzzle(body):
     requested = body.get("engine") if body.get("engine") in ("lite", "diffusion") else None
     hider = proto.engine(requested)
     seed = random.randrange(1 << 30)
+    info = dict(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(), review=review,
+                art_name=art["name"] if art["id"] != "none" and hider is hider_diffusion else "")
+    if on_start:
+        on_start(info)
+    sent = set()
+
+    def ready(d, res):
+        if on_card and d not in sent:
+            sent.add(d)
+            on_card(make_card(d, *res))
 
     if hider is hider_diffusion:
         with gpu_lock:
+            ai.set_review(review)
             scene = dict(ai.suggest_scene(label, shape, doodle_png), art=art)
-            results, spare = hider.generate_all(strokes, seed, scene)
-            proto.calibrate_pool(results, spare, label)
+            results, spare = hider.generate_all(strokes, seed, scene, on_ready=ready)
+            if review:
+                proto.calibrate_pool(results, spare, label)
     else:
+        def lite(d, i):
+            ai.set_review(review)                    # 每個執行緒各自設定
+            return proto.hide_lite(strokes, d, seed + i, [], label, shape, doodle_png)
         with ThreadPoolExecutor(3) as ex:
-            futures = {d: ex.submit(proto.hide_lite, strokes, d, seed + i, [], label, shape, doodle_png)
-                       for i, d in enumerate(doodle.DIFFICULTIES)}
-            results = {d: f.result() for d, f in futures.items()}
+            futures = {ex.submit(lite, d, i): d for i, d in enumerate(doodle.DIFFICULTIES)}
+            results = {}
+            for f in as_completed(futures):
+                d = futures[f]
+                results[d] = f.result()
+                ready(d, results[d])
 
-    cards = []
-    for d in doodle.DIFFICULTIES:
-        img, box, meta = results[d]
-        check = meta.get("check") or {"verdict": "unchecked"}
-        cards.append({
-            "difficulty": d,
-            "image": png_data_url(img),
-            "size": img.size[0],
-            "box": [int(v) for v in box],
-            "placed": [{"points": [[round(p[0], 1), round(p[1], 1)] for p in s["points"]],
-                        "width": round(float(s.get("width", 4)), 2)} for s in meta.get("placed", [])],
-            "weak": bool(meta.get("weak", False)),
-            "verified": bool(meta.get("verified", False)),
-            "verdict": check.get("verdict", "unchecked"),
-            "scene_zh": meta.get("scene_zh", ""),
-            "mode": meta.get("mode", "shape"),
-        })
-    out = dict(engine=hider.__name__.replace("hider_", ""), label=label, ai=ai.enabled(),
-               art_name=art["name"] if art["id"] != "none" and hider is hider_diffusion else "",
-               seconds=round(time.time() - t0, 1), candidates=cards)
+    cards = [make_card(d, *results[d]) for d in doodle.DIFFICULTIES]
+    for c in cards:                                   # 審查後的最終結果（換過圖的難度也補送）
+        if on_card and c["difficulty"] not in sent:
+            ready(c["difficulty"], results[c["difficulty"]])
+    out = dict(info, seconds=round(time.time() - t0, 1), candidates=cards)
     return out, {"strokes": strokes, "label": label, "art": art}
+
+
+# ---------------------------------------------------------------- 邊做邊給：背景工作
+# POST /api/hide/start 立刻回傳 job id；網頁每隔一兩秒 GET /api/hide/job/<id>，哪個難度先好就先拿到。
+JOBS = {}
+jobs_lock = threading.Lock()
+JOB_TTL = 30 * 60
+
+
+def _run_job(job, body):
+    def on_start(info):
+        with jobs_lock:
+            job.update(info)
+
+    def on_card(card):
+        with jobs_lock:
+            job["cards"].append(card)
+
+    try:
+        out, req = make_puzzle(body, on_card, on_start)
+        if out["engine"] == "diffusion" and GALLERY_SAVE:
+            try:
+                gid = gallery_save(req, out, checked=not (out["ai"] and not out["review"]))
+                with jobs_lock:
+                    job["gallery_id"] = gid
+            except OSError as e:
+                print(f"[gallery] 存檔失敗：{e}")
+        with jobs_lock:
+            job.update(seconds=out["seconds"], done=True)
+    except Exception as e:  # noqa: BLE001  任何錯誤都回報給網頁，讓它改用備案
+        msg = getattr(e, "description", None) or str(e) or e.__class__.__name__
+        print(f"[job] {job['id']} 失敗：{msg}")
+        with jobs_lock:
+            job.update(error=str(msg)[:200], done=True)
+
+
+@app.post("/api/hide/start")
+def hide_start():
+    body = request.get_json(force=True, silent=True) or {}
+    clean_strokes(body.get("strokes"))               # 空白畫布直接回 400
+    now = time.time()
+    with jobs_lock:
+        for k in [k for k, j in JOBS.items() if now - j["t"] > JOB_TTL]:
+            del JOBS[k]
+        jid = secrets.token_hex(8)
+        job = JOBS[jid] = {"id": jid, "t": now, "cards": [], "done": False, "error": ""}
+    threading.Thread(target=_run_job, args=(job, body), daemon=True).start()
+    return jsonify(id=jid)
+
+
+@app.get("/api/hide/job/<jid>")
+def hide_job(jid):
+    since = request.args.get("since", default=0, type=int)
+    with jobs_lock:
+        job = JOBS.get(jid)
+        if not job:
+            abort(404, "找不到這個生圖工作（伺服器可能重開過）")
+        out = {k: v for k, v in job.items() if k not in ("cards", "t")}
+        out["cards"] = job["cards"][max(0, since):]
+        out["total"] = len(job["cards"])
+        out["elapsed"] = round(time.time() - job["t"], 1)
+    return jsonify(out)
 
 
 # ---------------------------------------------------------------- 預先生成的圖庫

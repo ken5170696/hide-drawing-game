@@ -209,14 +209,17 @@ def _good(c):
     return c["score"]["presence"] >= MIN_PRESENCE and c["score"]["pasted"] <= MAX_PASTED
 
 
-def generate_all(strokes, seed, scene):
+def generate_all(strokes, seed, scene, on_ready=None):
     """All three difficulties at once. Every candidate gets its own size (by difficulty),
     position, angle and decoys; each difficulty keeps its best-scoring candidate.
+    on_ready(difficulty, (image, box, meta)) is called as soon as a difficulty is final, so the page
+    can show it before the others are done.
 
     Returns ({difficulty: (image, box, meta)}, [spare (image, box, meta), ...])."""
     if scene.get("object_en"):
-        return generate_objects(strokes, seed, scene)
+        return generate_objects(strokes, seed, scene, on_ready)
     import torch
+    import ai
 
     rng = doodle.rng_for(seed)
     style_ref = doodle.render_plain(strokes)
@@ -234,6 +237,13 @@ def generate_all(strokes, seed, scene):
         return {"image": img, "placed": placed, "box": box, "diff": diff,
                 "score": hide_score.score(img, placed, box, control)}
 
+    def result(c):
+        return (c["image"], c["box"], {"engine": "diffusion", "mode": "shape", "scene_zh": scene["scene_zh"],
+                                       "score": c["score"], "weak": not _good(c), "placed": c["placed"]})
+
+    # with the MLLM review on, a spare candidate may still replace a pick afterwards: only report early
+    # when that can't happen
+    early = on_ready if not (ai.enabled() and ai.review_on()) else None
     pools, k = {}, 0
     for diff in doodle.DIFFICULTIES:
         pools[diff] = []
@@ -244,10 +254,8 @@ def generate_all(strokes, seed, scene):
             for scale, end in EXTRA_SETTINGS:
                 pools[diff].append(one(diff, scale, end, k))
                 k += 1
-
-    def result(c):
-        return (c["image"], c["box"], {"engine": "diffusion", "mode": "shape", "scene_zh": scene["scene_zh"],
-                                       "score": c["score"], "weak": not _good(c), "placed": c["placed"]})
+        if early:
+            early(diff, result(min(pools[diff], key=lambda c: _cost(c, diff))))
 
     chosen = {d: min(pools[d], key=lambda c: _cost(c, d)) for d in doodle.DIFFICULTIES}
     out = {d: result(c) for d, c in chosen.items()}
@@ -376,7 +384,7 @@ def _blob(b):
                         for t in np.linspace(0, 2 * np.pi, 40)], "width": 4.0, "color": "#000000"}]
 
 
-def generate_objects(strokes, seed, scene):
+def generate_objects(strokes, seed, scene, on_ready=None):
     """Object mode: one picture per difficulty, hidden the way MODES says, in the chosen art style.
     The other things are named in each picture's prompt so they are drawn with the scene; the MLLM
     (when available) looks at the picture and says where the answer would naturally be.
@@ -478,28 +486,21 @@ def generate_objects(strokes, seed, scene):
         return img, boxes
 
     # 1. easy and medium scenes (their own neighbours named in the prompt); the MLLM says where the answer fits
-    base, found, things_at = {}, {}, {}
-    for d in doodle.DIFFICULTIES:
+    # 1+2. one difficulty at a time (so each picture can be shown as soon as it is done): its own scene,
+    # extra things, then a cell for its answer that the other pictures don't use; MLLM spots decide which
+    base, found, things_at, by_cell, cell = {}, {}, {}, {}, {}
+
+    def prepare(d):
         base[d] = backdrop(d)
         extra = painted_for(d)
         found[d], at = spots(base[d], extra)
         base[d], things_at[d] = add_things(base[d], extra, at)
-
-    # 2. each difficulty hides its answer in its own part of the picture; MLLM spots decide which parts
-    by_cell = {}
-    for d in base:
         for x, y, size in found[d]:
             by_cell.setdefault(_cell_of(x, y), {}).setdefault(d, []).append((x, y, size))
-    cells = sorted(by_cell, key=lambda c: (c == (1, 1), -len(by_cell[c]), rng.random()))
-    cell = {}
-    for d in doodle.DIFFICULTIES:                    # a cell this picture's own MLLM spots point at, if any
-        own = [c for c in cells if d in by_cell[c] and c not in cell.values()]
-        if own:
-            cell[d] = own[0]
-    for d in doodle.DIFFICULTIES:                    # the rest: different cells, centre rarely
-        if d not in cell:
-            cell[d] = next(c for c in _cells(rng, 9) if c not in cell.values())
-    print(f"[hider] MLLM answer spots: { {d: len(found[d]) for d in found} }; cells {cell}")
+        own = sorted((c for c in by_cell if d in by_cell[c] and c not in cell.values()),
+                     key=lambda c: (c == (1, 1), -len(by_cell[c][d]), rng.random()))
+        cell[d] = own[0] if own else next(c for c in _cells(rng, 9) if c not in cell.values())
+        print(f"[hider] {d}: MLLM answer spots {len(found[d])}; cell {cell[d]}")
 
     def answer_center(diff, first):
         """Centre (pixels) and size (fraction) for the answer: an MLLM spot in its cell if any is left."""
@@ -556,16 +557,22 @@ def generate_objects(strokes, seed, scene):
         blends = c["check"]["blends"] if c.get("check") else 0
         return passed(c), obj_ok(c), blends, c["score"]["presence"]
 
-    checking = ai.enabled()
+    def result(d, c):
+        return (c["image"], c["box"], {"engine": "diffusion", "mode": MODES[d], "scene_zh": scene["scene_zh"],
+                                       "object_en": scene["object_en"], "score": c["score"],
+                                       "weak": c["weak"], "verified": c["verified"], "placed": c["placed"]})
+
+    checking = ai.enabled() and ai.review_on()       # review off: skip the MLLM look at each candidate
     chosen = {}
     for diff in doodle.DIFFICULTIES:
+        prepare(diff)
         pool = [obj_candidate(diff, n) for n in range(OBJ_CANDIDATES)]
         if checking and not any(passed(c) for c in pool):
             for c in pool:                           # the MLLM was busy (503) for some: ask once more
                 if not c.get("check"):
                     c["check"] = check(c["image"], c["box"])
             extra = 0
-            while ai.enabled() and not any(passed(c) for c in pool) and extra < OBJ_EXTRA:
+            while checking and ai.enabled() and not any(passed(c) for c in pool) and extra < OBJ_EXTRA:
                 pool.append(obj_candidate(diff, len(pool), OBJ_RETRY if extra % 2 else None))
                 extra += 1
         elif not any(obj_ok(c) for c in pool):                       # object didn't come out: hold harder
@@ -573,14 +580,10 @@ def generate_objects(strokes, seed, scene):
         c = max(pool, key=rank)
         c["weak"] = not obj_ok(c)
         c["verified"] = passed(c)
+        if diff in ("medium", "hard"):               # a neighbour over one corner, like the page's pictures
+            c["image"] = cover(c["image"], c["box"], (look or names or ["a leaf"])[0 if diff == "medium" else -1])
         chosen[diff] = c
-    for diff in ("medium", "hard"):                  # a neighbour over one corner, like the page's pictures
-        chosen[diff]["image"] = cover(chosen[diff]["image"], chosen[diff]["box"],
-                                      (look or names or ["a leaf"])[0 if diff == "medium" else -1])
-
-    def result(d, c):
-        return (c["image"], c["box"], {"engine": "diffusion", "mode": MODES[d], "scene_zh": scene["scene_zh"],
-                                       "object_en": scene["object_en"], "score": c["score"],
-                                       "weak": c["weak"], "verified": c["verified"], "placed": c["placed"]})
+        if on_ready:
+            on_ready(diff, result(diff, c))
 
     return {d: result(d, chosen[d]) for d in doodle.DIFFICULTIES}, []

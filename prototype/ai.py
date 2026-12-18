@@ -51,6 +51,18 @@ _gemini_last = [0.0]
 # didn't fix (daily quota). OFF[0] = True turns the MLLM off for the rest of the run (offline rules).
 USAGE = {"calls": 0, "tokens": 0, "limited": False}
 OFF = [False]
+# the MLLM review (look at each finished picture / play it blind) can be turned off per request to save
+# time; scene planning still uses the MLLM. Per thread, so two players' requests don't mix.
+_review = __import__("threading").local()
+
+
+def review_on():
+    return getattr(_review, "on", True)
+
+
+def set_review(on):
+    _review.on = bool(on)
+
 GEMINI_THINKING = os.environ.get("GEMINI_THINKING", "low")   # low = much faster; high = more careful
 _gemini = None
 
@@ -476,7 +488,7 @@ CHECK_SCHEMA = {
 def check_answer(image_png, crop_png, object_en):
     """Look at a finished picture and a zoom on the answer: is it really there, the right size, blended in?
     Returns the parsed dict, or None offline."""
-    if not enabled():
+    if not enabled() or not review_on():
         return None
     return _ask_json(
         "你在檢查一張藏畫謎題。第一張是整張圖，第二張是答案所在位置的放大圖（答案應該在中間）。"
@@ -552,8 +564,8 @@ SEEK_SCHEMA = {
 
 
 def seek(puzzle_png):
-    """Play the puzzle blind. Returns {"candidates": [...]} or None offline."""
-    if not enabled():
+    """Play the puzzle blind. Returns {"candidates": [...]} or None offline (or with the review off)."""
+    if not enabled() or not review_on():
         return None
     data = _ask_json(
         "你是藏畫謎題的玩家。這張畫裡藏了一個用線條畫的物件，它被偽裝在場景裡。"

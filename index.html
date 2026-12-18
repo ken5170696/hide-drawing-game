@@ -574,6 +574,12 @@ details > summary{cursor:pointer;font-family:var(--f-display);font-weight:700;fo
           <option value="diffusion">擴散模型（SD 1.5＋ControlNet，GPU）</option>
           <option value="lite">筆觸拼貼（CPU）</option>
         </select>
+        <label for="localReview" class="label">AI 審查</label>
+        <select id="localReview">
+          <option value="">照伺服器預設</option>
+          <option value="on">開：每張圖都讓 AI 檢查（比較穩，但比較慢）</option>
+          <option value="off">關：不檢查，出圖比較快</option>
+        </select>
       </div>
       <div class="row"><button class="btn small" id="localTest" type="button">測試連線</button><span class="status-line" id="localStatus"></span></div>
       <div id="apiKeyRow" hidden>
@@ -858,9 +864,10 @@ async function drawingBlob() {
 const SET = store.get("hh-settings", {});
 SET.engine = ["auto", "local", "claude", "builtin"].includes(SET.engine) ? SET.engine : "auto";
 SET.hider = ["", "diffusion", "lite"].includes(SET.hider) ? SET.hider : "";
+SET.review = ["", "on", "off"].includes(SET.review) ? SET.review : "";
 const servedByBridge = /^https?:$/.test(location.protocol) && (/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) || /^\/game\/?/.test(location.pathname));
 SET.url = servedByBridge ? location.origin : SET.url || "http://127.0.0.1:5000";
-const saveSettings = () => store.set("hh-settings", { engine: SET.engine, hider: SET.hider, url: SET.url });
+const saveSettings = () => store.set("hh-settings", { engine: SET.engine, hider: SET.hider, url: SET.url, review: SET.review });
 const LOCAL = { ok: false, engine: "", ai: false, checkedAt: 0, error: "" };
 LOCAL.base = () => (SET.url || "").trim().replace(/\/+$/, "");
 function timeoutSignal(ms, parent) {
@@ -876,8 +883,8 @@ LOCAL.probe = async () => {
     const r = await fetch(LOCAL.base() + "/api/bridge", { signal: timeoutSignal(2500) });
     const j = await r.json();
     LOCAL.ok = !!j.ok; LOCAL.engine = j.engine || ""; LOCAL.ai = !!j.ai; LOCAL.diffusion = !!j.diffusion; LOCAL.error = "";
-    LOCAL.gallery = j.gallery || 0;
-  } catch (e) { LOCAL.ok = false; LOCAL.error = "連不上"; LOCAL.gallery = 0; }
+    LOCAL.gallery = j.gallery || 0; LOCAL.jobs = !!j.jobs;
+  } catch (e) { LOCAL.ok = false; LOCAL.error = "連不上"; LOCAL.gallery = 0; LOCAL.jobs = false; }
   syncGalleryBtn();
   renderLocalStatus(); if (typeof updatePill === "function") updatePill();
   if (typeof renderNetPanel === "function") renderNetPanel();
@@ -895,16 +902,43 @@ function localStrokes(G) {
   const k = 512 / PS;
   return G.strokes.filter(s => !s.erase && s.p.length > 1).map(s => ({ points: s.p.map(q => [+(q[0] * k).toFixed(1), +(q[1] * k).toFixed(1)]), width: +(s.w * k).toFixed(2), color: isHex(s.c) ? s.c : "#1d1f24" }));
 }
+const localHideBody = G => JSON.stringify({ strokes: localStrokes(G), label: (G.what || "").trim(), engine: SET.hider || undefined,
+  review: SET.review ? SET.review === "on" : undefined,
+  art: (({ id, name, prompt }) => ({ id, name, prompt: prompt || "" }))(G.genArt || currentArt()) });
 LOCAL.hide = async (G, signal) => {
   const r = await fetch(LOCAL.base() + "/api/hide", {
-    method: "POST", signal, headers: { "content-type": "application/json" },
-    body: JSON.stringify({ strokes: localStrokes(G), label: (G.what || "").trim(), engine: SET.hider || undefined,
-      art: (({ id, name, prompt }) => ({ id, name, prompt: prompt || "" }))(G.genArt || currentArt()) }),
+    method: "POST", signal, headers: { "content-type": "application/json" }, body: localHideBody(G),
   }).catch(e => { throw { code: signal?.aborted ? "cancelled" : "local_offline", message: String(e) }; });
   if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw { code: "local_error", message: m || r.status }; }
   const j = await r.json();
   if (!Array.isArray(j.candidates) || !j.candidates.length) throw { code: "local_error", message: "沒有圖片" };
   return j;
+};
+/* the server makes the three pictures one after another: start a job and take each picture as soon as it is done */
+LOCAL.hideStream = async (G, signal, onCard) => {
+  const fail = e => { throw { code: signal?.aborted ? "cancelled" : "local_offline", message: String(e) }; };
+  const r = await fetch(LOCAL.base() + "/api/hide/start", { method: "POST", signal, headers: { "content-type": "application/json" }, body: localHideBody(G) }).catch(fail);
+  if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw { code: "local_error", message: m || r.status }; }
+  const { id } = await r.json();
+  let since = 0, misses = 0;
+  for (;;) {
+    await new Promise((ok, no) => { const t = setTimeout(ok, 1500); signal?.addEventListener("abort", () => { clearTimeout(t); no({ code: "cancelled", message: "cancelled" }); }, { once: true }); });
+    let j;
+    try {
+      const q = await fetch(`${LOCAL.base()}/api/hide/job/${id}?since=${since}`, { signal: timeoutSignal(15000, signal) });
+      if (q.status === 404) throw { code: "local_error", message: "伺服器重開過，生圖工作不見了" };
+      j = await q.json(); misses = 0;
+    } catch (e) {
+      if (signal?.aborted) throw { code: "cancelled", message: "cancelled" };
+      if (e?.code) throw e;
+      if (++misses >= 8) throw { code: "local_offline", message: String(e) };   // about 12 seconds without an answer
+      continue;
+    }
+    for (const c of j.cards || []) await onCard(c, j);
+    since = j.total ?? since + (j.cards || []).length;
+    if (j.error) throw { code: "local_error", message: j.error };
+    if (j.done) return j;
+  }
 };
 /* ---------- pre-made puzzles from the server's gallery (no waiting) ---------- */
 function syncGalleryBtn() { const b = $("#galleryBtn"); if (b) b.hidden = !(LOCAL.ok && LOCAL.gallery > 0); }
@@ -1497,6 +1531,26 @@ async function generateLocal(G, idxs, spots) {
   idxs.forEach(i => { G.variants[i] = { level: LEVELS[i].id, status: "working", ctl, started, usingLocal: true, note: "", cell: null }; refreshSlot(G, i); });
   let data = null, err = null;
   const pick = G.galleryPick; G.galleryPick = null;          // only the first time: 換一張 generates a new one
+  if (!pick && LOCAL.jobs) {                                 // each picture shows up as soon as it is done
+    const done = new Set();
+    try {
+      await LOCAL.hideStream(G, ctl.signal, async (c, info) => {
+        const i = LEVELS.findIndex(L => L.id === c.difficulty), v = G.variants[i];
+        if (i < 0 || !idxs.includes(i) || !v || v.ctl !== ctl || done.has(i)) return;
+        done.add(i);
+        try { Object.assign(v, await localVariant(c, { ...info, seconds: info.seconds ?? info.elapsed }), { status: "ready" }); }
+        catch (e) { v.status = "failed"; v.note = "這張沒畫成功，請重新生成。"; }
+        refreshSlot(G, i);
+      });
+    } catch (e) { err = e; }
+    const left = idxs.filter(i => !done.has(i));
+    if (left.length) {
+      const why = err?.code === "cancelled" ? "已改用備案。" : err?.code === "local_offline" ? "本地模型連不上，改用備案。" : `本地模型出錯（${String(err?.message || "沒有這個難度").slice(0, 60)}），改用備案。`;
+      if (err?.code === "local_offline") { LOCAL.ok = false; renderLocalStatus(); updatePill(); }
+      for (const i of left) if (G.variants[i]?.ctl === ctl) generateOne(i, spots?.[i] || null, G, why);
+    }
+    return;
+  }
   try { data = pick || await LOCAL.hide(G, ctl.signal); } catch (e) { err = e; }
   for (const i of idxs) {
     const v = G.variants[i]; if (!v || v.ctl !== ctl) continue;
@@ -2263,10 +2317,11 @@ $("#boardClear").onclick = e => {
 $("#what").addEventListener("input", e => { S.what = e.target.value; });
 $("#customStyle").addEventListener("input", e => { S.customStyle = e.target.value; });
 netNameEl.value = store.get("hh-netname", "");
-$("#engineSel").value = SET.engine; $("#localUrl").value = SET.url; $("#localHider").value = SET.hider;
+$("#engineSel").value = SET.engine; $("#localUrl").value = SET.url; $("#localHider").value = SET.hider; $("#localReview").value = SET.review;
 $("#engineSel").onchange = e => { SET.engine = e.target.value; saveSettings(); if (wantLocal()) LOCAL.probe(); updatePill(); };
 $("#localUrl").onchange = e => { SET.url = e.target.value.trim(); saveSettings(); LOCAL.probe(); };
 $("#localHider").onchange = e => { SET.hider = e.target.value; saveSettings(); };
+$("#localReview").onchange = e => { SET.review = e.target.value; saveSettings(); };
 $("#localTest").onclick = () => { const s = $("#localStatus"); s.className = "status-line"; s.textContent = "測試中…"; LOCAL.probe(); };
 
 $("#startBtn").onclick = () => { S.home = false; runStep(); };
